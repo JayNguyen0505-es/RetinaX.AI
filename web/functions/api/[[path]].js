@@ -18,13 +18,28 @@
  * tunnel gets a new hostname every time it starts, so this value has to be
  * updated and the deployment retried whenever the tunnel is restarted.
  */
+const QUICK_TUNNEL = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/;
+
+// The Spark writes the live quick-tunnel URL to KV (deployment/tunnel_autopublish.sh in
+// DR_project) every time cloudflared comes up, so a restart needs no dashboard edit and no
+// redeploy. Only a trycloudflare.com origin is accepted from KV; API_ORIGIN stays the fallback.
+async function apiOrigin(env) {
+  if (env.RX_CONFIG) {
+    try {
+      const v = ((await env.RX_CONFIG.get("api_origin", { cacheTtl: 60 })) || "").trim();
+      if (QUICK_TUNNEL.test(v)) return v;
+    } catch (_) {}
+  }
+  return (env.API_ORIGIN || "").replace(/\/$/, "");
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
 
-  const origin = (env.API_ORIGIN || "").replace(/\/$/, "");
+  const origin = await apiOrigin(env);
   if (!origin) {
     return new Response(
-      JSON.stringify({ error: "API_ORIGIN is not set on this Pages project" }),
+      JSON.stringify({ error: "No API origin: RX_CONFIG/api_origin and API_ORIGIN are both empty" }),
       { status: 500, headers: { "content-type": "application/json" } }
     );
   }
