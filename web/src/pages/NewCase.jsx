@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { api } from "../api.js";
 import useLeaveGuard from "../useLeaveGuard.js";
+import { pokeModelStatus } from "../ModelStatus.jsx";
 
 const EYES = [
   { key: "OD", label: "Right eye", sub: "OD · oculus dexter" },
@@ -39,6 +40,13 @@ export default function NewCase({ onDirtyChange }) {
 
   // Đóng tab / reload / gõ URL khác / bấm Back — đều hỏi xác nhận.
   useLeaveGuard(dirty);
+
+  // Opening this page means a photograph is coming. Ask for the model now so it
+  // loads while the patient details are typed; the server refuses if the shared
+  // machine is short of memory, and the header badge shows the outcome.
+  useEffect(() => {
+    api.startModel().catch(() => {}).finally(pokeModelStatus);
+  }, []);
   useEffect(() => {
     onDirtyChange(dirty);
     return () => onDirtyChange(false);

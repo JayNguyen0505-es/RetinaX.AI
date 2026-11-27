@@ -8,6 +8,7 @@ import Cases from "./pages/Cases.jsx";
 import NewCase from "./pages/NewCase.jsx";
 import CaseDetail from "./pages/CaseDetail.jsx";
 import ChatbotPopup from "./ChatbotPopup.jsx";
+import ModelStatus from "./ModelStatus.jsx";
 
 export default function App() {
     const [me, setMe] = useState(undefined); // undefined = still checking
@@ -116,6 +117,7 @@ export default function App() {
                     </span>
                 </Link>
                 <div className="row" style={{ gap: 14 }}>
+                    <ModelStatus />
                     <span style={{ fontSize: 13.5 }}>{me.fullName}</span>
                     <button className="btn btn-ghost" style={{ height: 36, padding: "0 12px", fontSize: 13 }} onClick={signOut}>
                         Sign out

@@ -294,3 +294,55 @@ export async function chatCase(payload) {
 
   return out.reply.trim();
 }
+
+/**
+ * Model availability, for the status badge in the header.
+ *
+ * On the Spark the grading service sits behind deployment/memgate.py
+ * (DR_project), which loads the model only when the shared machine has the
+ * memory for it and unloads it when idle. The gate knows whether the model is
+ * loaded, loading or held back; a plain model service has no /gate/status, so
+ * /health stands in. Only a state and an ETA leave this function - no memory
+ * figures, hostnames or paths reach the browser.
+ */
+const STATUS_TIMEOUT_MS = 4000;
+
+function shapeGate(g) {
+  const model =
+    g.state === "ready" ? "ready"
+    : g.state === "loading" ? "starting"
+    : g.can_start ? "standby"
+    : "low_memory";
+  return { model, etaSeconds: model === "starting" ? Number(g.eta_s) || null : null };
+}
+
+export async function modelStatus() {
+  try {
+    const r = await fetch(`${AI_URL}/gate/status`, { signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) });
+    if (r.ok) return shapeGate(await r.json());
+    const h = await fetch(`${AI_URL}/health`, { signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) });
+    const j = await h.json().catch(() => ({}));
+    return { model: h.ok && j.model_loaded === true ? "ready" : "unreachable", etaSeconds: null };
+  } catch {
+    return { model: "unreachable", etaSeconds: null };
+  }
+}
+
+/**
+ * Ask the gate to load the model now. The gate decides: it refuses with 503
+ * when the shared machine is short of memory, and answers at once either way -
+ * the browser polls modelStatus() while the model loads.
+ */
+export async function startModel() {
+  try {
+    const r = await fetch(`${AI_URL}/gate/warm`, { method: "POST", signal: AbortSignal.timeout(STATUS_TIMEOUT_MS) });
+    if (r.status === 404) return { httpStatus: 200, ...(await modelStatus()) };
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 503) {
+      return { httpStatus: 503, model: "low_memory", etaSeconds: null, message: j.message || null };
+    }
+    return { httpStatus: r.status, ...shapeGate(j) };
+  } catch {
+    return { httpStatus: 503, model: "unreachable", etaSeconds: null, message: null };
+  }
+}

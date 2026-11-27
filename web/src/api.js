@@ -58,6 +58,10 @@ export const api = {
     return out;
   },
   cases: () => call("/api/cases"),
+  // ready | starting | standby | low_memory | unreachable (+ etaSeconds while starting)
+  modelStatus: () => call("/api/model-status"),
+  // 202 while it loads; throws with status 503 when the shared machine is short of memory
+  startModel: () => call("/api/model/start", { method: "POST" }),
   case: (id) => call(`/api/cases/${id}`),
   createCase: (formData) => call("/api/cases", { method: "POST", body: formData }),
   mark: (id, payload) => call(`/api/cases/${id}/mark`, json("POST", payload)),

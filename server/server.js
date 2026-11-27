@@ -8,7 +8,7 @@ import { openSync, readSync, closeSync } from "node:fs";
 import { unlink } from "node:fs/promises";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { db, GRADE_LABELS } from "./db.js";
-import { gradeImage, explain, aiUrl, chatCase } from "./ai.js";
+import { gradeImage, explain, aiUrl, chatCase, modelStatus, startModel } from "./ai.js";
 import { sendMail, isConfigured as mailConfigured } from "./mail.js";
 import { seedDemo } from "./seed-demo.js";
 import { seedDoctors } from "./seed.js";
@@ -443,6 +443,25 @@ const ccemExplainLimit = createRateLimiter({
   message: "CCEM is expensive and its hourly limit has been reached.",
 });
 
+// The header badge polls every 20 s, every 5 s while the model loads; two open
+// tabs stay well under this.
+const modelStatusLimit = createRateLimiter({
+  name: "model-status",
+  windowMs: MINUTE,
+  limit: envInt("RATE_MODEL_STATUS_PER_MIN", 40),
+  key: userKey,
+});
+
+// Starting the model claims tens of GB on a shared machine, so it is a
+// signed-in action with its own small budget.
+const modelStartLimit = createRateLimiter({
+  name: "model-start",
+  windowMs: 10 * MINUTE,
+  limit: envInt("RATE_MODEL_START_PER_10_MIN", 6),
+  key: userKey,
+  message: "Too many start requests. Try again in a few minutes.",
+});
+
 /**
  * Liveness probe. Deliberately unauthenticated, because it is what the tunnel,
  * the status script and any uptime checker call before anyone has a session.
@@ -846,6 +865,27 @@ app.get("/api/me", auth, (req, res) => {
   res.json({ id: doc.DoctorID, fullName: doc.FullName, email: doc.Email });
 });
 
+/* ------------------------------------------------------- model status --- */
+
+// ready | starting | standby | low_memory | unreachable, plus an ETA while
+// starting. Reaching this handler at all is what proves the API is up.
+app.get("/api/model-status", auth, modelStatusLimit, async (_req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ server: "up", ...(await modelStatus()) });
+});
+
+app.post("/api/model/start", auth, modelStartLimit, async (_req, res) => {
+  const { httpStatus, message, ...out } = await startModel();
+  res.set("Cache-Control", "no-store");
+  if (httpStatus === 503) {
+    return res.status(503).json({
+      server: "up", ...out,
+      error: message || "The grading model cannot start right now. Try again in a few minutes.",
+    });
+  }
+  res.status(httpStatus).json({ server: "up", ...out });
+});
+
 /* --------------------------------------------------------------- cases --- */
 
 /**
@@ -1190,6 +1230,18 @@ app.post("/api/cases", auth, uploadUserLimit, aiUserConcurrency, aiGlobalConcurr
         code: err.code,
         fundusScore: err.fundusScore ?? null,
         fundusStatus: err.fundusStatus ?? null,
+      });
+    }
+
+    // The gate in front of the model answered "not now": the model is starting,
+    // busy, or the shared machine is short of memory. The photograph is kept
+    // and the case can be re-graded, so say that instead of "did not answer".
+    if (err.status === 503) {
+      db.prepare("UPDATE cases SET Status = 'FAILED' WHERE CaseID = ?").run(id);
+      return res.status(503).json({
+        id,
+        error: `${err.message} The photograph is saved: open it from the worklist and press Re-grade when the model is ready.`,
+        code: err.code,
       });
     }
 
