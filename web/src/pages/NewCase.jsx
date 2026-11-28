@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { api } from "../api.js";
 import useLeaveGuard from "../useLeaveGuard.js";
-import { pokeModelStatus } from "../ModelStatus.jsx";
+import { ModelStatusPanel, startModel } from "../ModelStatus.jsx";
 
 const EYES = [
   { key: "OD", label: "Right eye", sub: "OD · oculus dexter" },
@@ -45,7 +45,7 @@ export default function NewCase({ onDirtyChange }) {
   // loads while the patient details are typed; the server refuses if the shared
   // machine is short of memory, and the header badge shows the outcome.
   useEffect(() => {
-    api.startModel().catch(() => {}).finally(pokeModelStatus);
+    startModel();
   }, []);
   useEffect(() => {
     onDirtyChange(dirty);
@@ -141,6 +141,8 @@ export default function NewCase({ onDirtyChange }) {
         <Link to="/cases" className="muted" style={{ fontSize: 16, color: "var(--accent)", fontWeight: 600 }} onClick={goToCases}>← My cases</Link>
         <h1 style={{ fontSize: 23, fontWeight: 600, margin: 0 }}>New case</h1>
       </div>
+
+      <ModelStatusPanel />
 
       <form onSubmit={submit} className="stack" style={{ gap: 18 }}>
         <div className="card stack" style={{ padding: 22, gap: 18 }}>
