@@ -1,0 +1,35 @@
+import express from '../../server/node_modules/express/index.js';
+import {DatabaseSync} from 'node:sqlite';
+import {readFile,writeFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {contestRouter,aiProxy} from '../../server/contest.js';
+import {createRateLimiter,userKey} from '../../server/rate-limit.js';
+const root=resolve(import.meta.dirname,'../..');
+const artifacts=resolve(process.env.RX_ARTIFACT_DIR);
+const port=Number(process.env.RX_PORT || 5283);
+const db=new DatabaseSync(':memory:');
+const shapes={MA:[[250,275,10],[310,330,8]],HE:[[390,243,14],[429,365,16]],EX:[[330,220,12]]};
+const classes=['MA','HE','EX','SE','IRMA','NV'].map(key=>({key,state:shapes[key]?'found':key==='SE'?'none':'not_assessed',why:['IRMA','NV'].includes(key)?'recall_not_credible':null,count:(shapes[key] || []).length,polygons:(shapes[key] || []).map(([x,y,r])=>[[x-r,y],[x,y-r],[x+r,y],[x,y+r]])}));
+let row={id:'rx-synthetic',patientCode:'SYNTHETIC · RX REVIEW',birthYear:null,patientSex:null,eye:'OD',status:'GRADED',grade:2,gradeLabel:'Moderate NPDR',overlays:['cam'],imageSize:{width:640,height:640},regions:[{x:220,y:195,w:230,h:190}],lesions:{assessed:true,reason:null,classes},reviews:[],createdAt:'2026-11-28T03:40:00Z',otherEyes:0,modelVersion:'lesion-v0'};
+const original=structuredClone(row);let admin=true;
+const requests=[];
+const app=express();app.use(express.json({limit:'2mb'}));
+app.use((req,res,next)=>{if(req.path.startsWith('/api/'))requests.push({path:req.path,method:req.method,body:req.body});next();});
+app.post('/__fixture/reset',(_req,res)=>{row=structuredClone(original);requests.length=0;db.exec('DELETE FROM contest_feedback');res.json({reset:true});});
+app.post('/__fixture/role',(req,res)=>{admin=req.body.admin===true;res.json({admin});});
+app.get('/__fixture/requests',(_req,res)=>res.json(requests));
+app.get('/api/me',(_req,res)=>res.json({id:'fixture-reviewer',fullName:'Synthetic reviewer'}));
+app.get('/api/model-status',(_req,res)=>res.json({model:'standby'}));
+app.get('/api/cases',(_req,res)=>res.json([row]));
+const ownCase=(id,doctor)=>id==='rx-synthetic' && doctor==='fixture-reviewer'?{CaseID:row.id,ImagePath:resolve(artifacts,'synthetic.png'),ImageWidth:640,ImageHeight:640,Grade:row.grade,Lesions:JSON.stringify(row.lesions),Regions:JSON.stringify(row.regions)}:null;
+app.use('/api',contestRouter({db,auth:(req,_res,next)=>{req.doctorId='fixture-reviewer';next();},ownCase,
+  limits:[createRateLimiter({name:'fixture',windowMs:60000,limit:500,key:userKey})],
+  ai:aiProxy({baseUrl:process.env.RX_AI_URL || 'http://127.0.0.1:5290',token:process.env.CONTEST_SERVICE_TOKEN}),enabled:true,explainEnabled:true,isAdmin:()=>admin}));
+app.get('/api/cases/:id',(req,res)=>{const r=structuredClone({...row,id:req.params.id});if(req.params.id==='rx-unassessed')r.lesions=null;if(req.params.id==='rx-missing-size')r.imageSize=null;if(req.params.id==='rx-partial')r.lesions.classes[0].count=99;if(req.params.id==='rx-none')r.lesions.classes=r.lesions.classes.map(c=>({...c,state:'none',count:0,polygons:[]}));res.json(r);});
+app.post('/api/cases/rx-synthetic/mark',async(req,res)=>{const {agreement,correctedGrade,reason}=req.body;row={...row,status:'REVIEWED',agreement,correctedGrade,reason,reviews:[...row.reviews,{agreement,correctedGrade,reason,at:new Date().toISOString()}]};await writeFile(resolve(artifacts,'verification/api-requests.json'),JSON.stringify(requests,null,2));res.json(row);});
+app.get('/api/cases/:id/image',(req,res)=>req.params.id==='rx-error-image'?res.status(503).json({error:'Synthetic image failure'}):res.sendFile(resolve(artifacts,'synthetic.png')));
+app.get('/api/cases/:id/heatmap/cam',(_req,res)=>res.type('image/svg+xml').send('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640"><ellipse cx="350" cy="300" rx="110" ry="90" fill="#ffe500" opacity=".45"/></svg>'));
+app.post(['/api/chat','/api/cases/:id/chat'],(_req,res)=>res.json({reply:'Existing chat fixture response'}));
+app.use('/api',(_req,res)=>res.status(404).json({error:'Not in fixture'}));
+app.use(express.static(resolve(root,'web/dist')));app.get('*',(_req,res)=>res.sendFile(resolve(root,'web/dist/index.html')));
+app.listen(port,'127.0.0.1',()=>console.log(`Contest fixture on loopback ${port}`));
