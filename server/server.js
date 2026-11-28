@@ -1,4 +1,5 @@
 import express from "express";
+import {contestRouter, aiProxy} from "./contest.js";
 import cookieParser from "cookie-parser";
 import multer from "multer";
 import bcrypt from "bcryptjs";
@@ -1029,6 +1030,11 @@ function ownCase(id, doctorId) {
     )
     .get(id, doctorId);
 }
+
+app.use('/api', contestRouter({db, auth, ownCase,
+  limits:[chatMinuteLimit, chatHourLimit, chatTokenBudget10m, chatTokenBudgetHour, chatUserConcurrency, chatGlobalConcurrency],
+  ai:aiProxy({baseUrl:process.env.CONTEST_AI_URL || process.env.AI_URL, token:process.env.CONTEST_SERVICE_TOKEN || ''}),
+  enabled:process.env.CONTEST_V2_ENABLED === '1', explainEnabled:process.env.EXPLAIN_CASE_ENABLED === '1'}));
 
 app.get("/api/cases/:id", auth, (req, res) => {
   const row = ownCase(req.params.id, req.doctorId);
