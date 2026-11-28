@@ -1,14 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {resolve} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {contestRouter, aiProxy} from './contest.js';
 import {createRateLimiter, userKey} from './rate-limit.js';
 const row={CaseID:'case-1',ImageWidth:640,ImageHeight:480,ImagePath:'fixture',Grade:2,Lesions:'{"classes":[]}',Regions:'[]'};
 const stroke={id:'s1',lesion_type:'MA',polarity:'positive',brush_px:8,points:[[10,20],[50,60]],created_at:'2026-11-29T00:00:00Z'};
 const payload=()=>({model_version:'lesion-v0',reviewer_id:'spoofed',scribbles:[structuredClone(stroke)],decisions:[],reason_codes:['missed_lesion']});
-async function setup(t,{enabled=true,explainEnabled=true,ai,rate=100}={}) {
-  const db=new DatabaseSync(':memory:'), calls=[];
+async function setup(t,{enabled=true,explainEnabled=true,ai,rate=100,dbPath=':memory:'}={}) {
+  const db=new DatabaseSync(dbPath), calls=[];
   const service=ai || (async(path,body,opts)=>{
     calls.push({path,body,opts});
     if(path==='/feedback/validate') return {status:'quarantined',reasons:['needs_second_review']};
@@ -104,4 +106,15 @@ test('AI proxy uses pinned origin/token and bounded errors',async()=>{
   assert.equal(calls[0].url,'http://127.0.0.1:5290/explain');assert.equal(calls[0].options.headers['X-Contest-Admin'],'1');
   assert.equal(calls[0].options.headers['X-Contest-Token'],'test-service-token');
   await assert.rejects(aiProxy({})('/explain',{}),/not configured/);
+});
+
+test('queued feedback survives reopening the SQLite file',async t=>{
+  const dir=await mkdtemp(resolve(import.meta.dirname,'../../verification/t/feedback-'));
+  const file=resolve(dir,'feedback.sqlite');
+  const {request}=await setup(t,{dbPath:file});
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const {body}=await request('/cases/case-1/feedback',{method:'POST',body:payload()});
+  const reopened=new DatabaseSync(file);
+  try {assert.equal(reopened.prepare('SELECT Status FROM contest_feedback WHERE FeedbackID=?').get(body.feedback_id).Status,'queued');}
+  finally{reopened.close();}
 });

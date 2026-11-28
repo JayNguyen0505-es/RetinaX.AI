@@ -10,7 +10,7 @@ const versionOK = value => typeof value === 'string' && /^lesion-v[0-9]+$/.test(
 export const adminFor = id => new Set((process.env.CONTEST_ADMIN_IDS || '').split(',').map(x=>x.trim()).filter(Boolean)).has(id);
 export function validateFeedback(body, row) {
   if (!versionOK(body?.model_version)) fail(400,'A lesion model version is required');
-  if (!Number.isFinite(row.ImageWidth) || !Number.isFinite(row.ImageHeight)) fail(409,'Original image dimensions are required');
+  if (!Number.isFinite(row.ImageWidth) || !Number.isFinite(row.ImageHeight) || row.ImageWidth<=0 || row.ImageHeight<=0) fail(409,'Original image dimensions are required');
   const point = p => Array.isArray(p) && p.length===2 && p.every(Number.isFinite) && p[0]>=0 && p[0]<row.ImageWidth && p[1]>=0 && p[1]<row.ImageHeight;
   if (!Array.isArray(body.scribbles) || body.scribbles.length>256 || !Array.isArray(body.decisions) || body.decisions.length>512) fail(400,'Invalid feedback size');
   const ids = new Set();
@@ -62,8 +62,8 @@ export function contestRouter({db, auth, ownCase, limits=[], ai, enabled=false, 
   const owned=req=>{const row=ownCase(req.params.id || req.body?.case_id,req.doctorId);if(!row)fail(404,'Case not found');return row;};
   const pseudonym=id=>createHash('sha256').update(`retinax-reviewer:${id}`).digest('hex').slice(0,32);
   const evidence=async(row,req)=>({case_id:row.CaseID, image_b64:(await imageReader(row.ImagePath)).toString('base64'), image_size:[row.ImageWidth,row.ImageHeight],
-    model_grade:row.Grade, lesions:JSON.parse(row.Lesions || 'null'), regions:JSON.parse(row.Regions || '[]'),
-    reviewer:{id:pseudonym(req.doctorId),agreement:row.Agreement,corrected_grade:row.CorrectedGrade}, model_version:req.body?.model_version});
+    model_grade:row.Grade, validated_feedback:db.prepare("SELECT FeedbackID, Payload FROM contest_feedback WHERE CaseID=? AND DoctorID=? AND Status='validated' ORDER BY CreatedAt DESC LIMIT 20").all(row.CaseID,req.doctorId).map(f=>({...JSON.parse(f.Payload),feedback_id:f.FeedbackID})), lesions:JSON.parse(row.Lesions || 'null'), regions:JSON.parse(row.Regions || '[]'),
+    reviewer:{id:pseudonym(req.doctorId),agreement:row.Agreement,corrected_grade:row.CorrectedGrade}, model_version:row.LesionModelVersion || req.body?.model_version});
   const dto=row=>({feedback_id:row.FeedbackID,status:row.Status,reasons:JSON.parse(row.Reasons),...(row.UsedInModel?{used_in_model:row.UsedInModel}:{}),created_at:row.CreatedAt});
   const feedbackRow=req=>{owned(req);const row=db.prepare('SELECT * FROM contest_feedback WHERE FeedbackID=? AND CaseID=? AND DoctorID=?').get(req.params.feedbackId,req.params.id,req.doctorId);if(!row)fail(404,'Feedback not found');return row;};
   async function validate(row,req) {
@@ -82,16 +82,28 @@ export function contestRouter({db, auth, ownCase, limits=[], ai, enabled=false, 
   router.get('/contest/config',(req,res)=>res.json({enabled,explain_enabled:explainEnabled,admin:isAdmin(req.doctorId),reason_codes:REASON_CODES}));
   router.post('/cases/:id/feedback',gate,...limits,wrap(async(req,res)=>{
     const row=owned(req), payload=validateFeedback(req.body,row);
+    if(row.LesionModelVersion && payload.model_version!==row.LesionModelVersion) fail(409,'Feedback version differs from the saved evidence');
     payload.reviewer_id=pseudonym(req.doctorId);
     const id=randomUUID();
     db.prepare('INSERT INTO contest_feedback(FeedbackID,CaseID,DoctorID,Payload,CreatedAt) VALUES(?,?,?,?,?)').run(id,row.CaseID,req.doctorId,JSON.stringify(payload),new Date().toISOString());
     res.status(201).json({feedback_id:id,status:'queued'});
   }));
-  router.get('/cases/:id/feedback',gate,wrap(async(req,res)=>{
+  router.get('/cases/:id/feedback',gate,...limits,wrap(async(req,res)=>{
     owned(req);
-    res.json(db.prepare('SELECT * FROM contest_feedback WHERE CaseID=? AND DoctorID=? ORDER BY CreatedAt DESC').all(req.params.id,req.doctorId).map(dto));
+    const rows=db.prepare('SELECT * FROM contest_feedback WHERE CaseID=? AND DoctorID=? ORDER BY CreatedAt DESC LIMIT 512').all(req.params.id,req.doctorId);
+    if(rows.length) try {
+      const updates=await ai('/feedback/status',{case_id:req.params.id,feedback_ids:rows.map(r=>r.FeedbackID)});
+      if(Array.isArray(updates)) for(const update of updates) {
+        if(!rows.some(r=>r.FeedbackID===update.feedback_id) || !['validated','quarantined','rejected'].includes(update.status)
+          || !Array.isArray(update.reasons) || !update.reasons.every(r=>text(r,200))) continue;
+        const used=versionOK(update.used_in_model)?update.used_in_model:null;
+        db.prepare('UPDATE contest_feedback SET Status=?,Reasons=?,UsedInModel=COALESCE(?,UsedInModel) WHERE FeedbackID=? AND CaseID=? AND DoctorID=?')
+          .run(update.status,JSON.stringify(update.reasons),used,update.feedback_id,req.params.id,req.doctorId);
+      }
+    } catch {} // Local queue remains readable during service outages.
+    res.json(db.prepare('SELECT * FROM contest_feedback WHERE CaseID=? AND DoctorID=? ORDER BY CreatedAt DESC LIMIT 512').all(req.params.id,req.doctorId).map(dto));
   }));
-  router.get('/cases/:id/feedback/:feedbackId',gate,wrap(async(req,res)=>res.json(dto(feedbackRow(req)))));
+  router.get('/cases/:id/feedback/:feedbackId',gate,...limits,wrap(async(req,res)=>res.json(dto(feedbackRow(req)))));
   router.post('/cases/:id/feedback/:feedbackId/validate',gate,...limits,wrap(async(req,res)=>res.json(dto(await validate(feedbackRow(req),req)))));
   router.post('/cases/:id/uncertainty',gate,...limits,wrap(async(req,res)=>res.json(await ai('/uncertainty',await evidence(owned(req),req)))));
   router.post('/cases/:id/refine',gate,...limits,wrap(async(req,res)=>{

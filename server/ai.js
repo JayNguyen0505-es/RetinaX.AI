@@ -145,6 +145,7 @@ export async function gradeImage(
     // Null, not an empty block, when the service ran no lesion models. The
     // difference is the whole point: "not looked for" is not "not there".
     lesions: out.lesions ?? null,
+    modelVersion: /^lesion-v[0-9]+$/.test(out.model_version || '') ? out.model_version : null,
   };
 }
 
@@ -176,6 +177,7 @@ export async function explain(
     imageHeight,
     suppressionReason,
     lesions,
+    modelVersion,
   } = await gradeImage(
     imageAbsPath,
     { ccem }
@@ -223,6 +225,7 @@ export async function explain(
     imageHeight,
     suppressionReason,
     lesions,
+    modelVersion,
   };
 }
 

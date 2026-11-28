@@ -42,6 +42,7 @@ const DEMO_EMAILS = new Set(
 );
 
 const app = express();
+app.use(['/api/cases/:id/feedback','/api/cases/:id/refine'], express.json({limit:'2mb'}));
 app.use(express.json());
 app.use(cookieParser());
 
@@ -930,6 +931,7 @@ const caseRow = (row, full = false) => ({
       : null,
     suppressionReason: row.SuppressionReason ?? null,
     lesions: parseLesions(row.Lesions),
+    modelVersion: row.LesionModelVersion ?? null,
   } : {}),
 });
 
@@ -1023,7 +1025,7 @@ function ownCase(id, doctorId) {
       // because only the case screen draws them and they are polygons.
       `SELECT c.*, p.Grade, p.HeatmapCamPath, p.HeatmapCcemPath,
               p.Regions, p.ImageWidth, p.ImageHeight, p.SuppressionReason,
-              p.Lesions
+              p.Lesions, p.LesionModelVersion
          FROM cases c
          LEFT JOIN predictions p ON p.CaseID = c.CaseID
         WHERE c.CaseID = ? AND c.DoctorID = ?`
@@ -1207,15 +1209,15 @@ app.post("/api/cases", auth, uploadUserLimit, aiUserConcurrency, aiGlobalConcurr
         patientSex, eyePosition, req.file.path, now);
 
   try {
-    const { grade, camPath, ccemPath, regions, imageWidth, imageHeight, suppressionReason, lesions } =
+    const { grade, camPath, ccemPath, regions, imageWidth, imageHeight, suppressionReason, lesions, modelVersion } =
       await gradeImage(path.resolve(req.file.path));
     db.prepare(
       `INSERT INTO predictions (PredictionID, CaseID, Grade, HeatmapCamPath, HeatmapCcemPath,
-                                Regions, ImageWidth, ImageHeight, SuppressionReason, Lesions, CreatedAt)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+                                Regions, ImageWidth, ImageHeight, SuppressionReason, Lesions, LesionModelVersion, CreatedAt)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`
     ).run(randomUUID(), id, grade, camPath, ccemPath, JSON.stringify(regions),
           imageWidth, imageHeight, suppressionReason,
-          lesions ? JSON.stringify(lesions) : null, new Date().toISOString());
+          lesions ? JSON.stringify(lesions) : null, modelVersion, new Date().toISOString());
     db.prepare("UPDATE cases SET Status = 'GRADED' WHERE CaseID = ?").run(id);
     await dropSupersededFailures(req.doctorId, patientCode, eyePosition, id);
   
@@ -1285,15 +1287,15 @@ app.post("/api/cases/:id/regrade", auth, regradeUserLimit, aiUserConcurrency, ai
 
   db.prepare("UPDATE cases SET Status = 'PROCESSING' WHERE CaseID = ?").run(req.params.id);
   try {
-    const { grade, camPath, ccemPath, regions, imageWidth, imageHeight, suppressionReason, lesions } =
+    const { grade, camPath, ccemPath, regions, imageWidth, imageHeight, suppressionReason, lesions, modelVersion } =
       await gradeImage(path.resolve(row.ImagePath));
     db.prepare(
       `INSERT INTO predictions (PredictionID, CaseID, Grade, HeatmapCamPath, HeatmapCcemPath,
-                                Regions, ImageWidth, ImageHeight, SuppressionReason, Lesions, CreatedAt)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+                                Regions, ImageWidth, ImageHeight, SuppressionReason, Lesions, LesionModelVersion, CreatedAt)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`
     ).run(randomUUID(), req.params.id, grade, camPath, ccemPath, JSON.stringify(regions),
           imageWidth, imageHeight, suppressionReason,
-          lesions ? JSON.stringify(lesions) : null, new Date().toISOString());
+          lesions ? JSON.stringify(lesions) : null, modelVersion, new Date().toISOString());
     db.prepare("UPDATE cases SET Status = 'GRADED' WHERE CaseID = ?").run(req.params.id);
     await dropSupersededFailures(req.doctorId, row.PatientCode, row.EyePosition, req.params.id);
     
@@ -1346,7 +1348,7 @@ app.post("/api/cases/:id/explain", auth, camExplainLimit, ccemExplainLimit, aiUs
   const wantCcem = req.query.ccem !== "0";
 
   try {
-    const { camPath, ccemPath, regions, imageWidth, imageHeight, suppressionReason, lesions } =
+    const { camPath, ccemPath, regions, imageWidth, imageHeight, suppressionReason, lesions, modelVersion } =
       await explain(path.resolve(row.ImagePath), row.Grade, { ccem: wantCcem });
     // COALESCE on both, so a Grad-CAM++-only redraw keeps an existing CCEM map
     // rather than deleting it. The grade is not touched — BR-4 — only pictures.
@@ -1358,7 +1360,8 @@ app.post("/api/cases/:id/explain", auth, camExplainLimit, ccemExplainLimit, aiUs
               ImageWidth        = ?,
               ImageHeight       = ?,
               SuppressionReason = ?,
-              Lesions           = COALESCE(?, Lesions)
+              Lesions           = COALESCE(?, Lesions),
+              LesionModelVersion = CASE WHEN ? IS NOT NULL THEN ? ELSE LesionModelVersion END
         WHERE CaseID = ?`
     // Lesions is COALESCEd, unlike Regions: a redraw that ran no lesion
     // models must not erase a block an earlier run produced.
@@ -1366,7 +1369,7 @@ app.post("/api/cases/:id/explain", auth, camExplainLimit, ccemExplainLimit, aiUs
     // from this image, and keeping the previous set would leave the screen
     // marking areas the current map no longer supports.
     ).run(camPath, ccemPath, JSON.stringify(regions), imageWidth, imageHeight,
-          suppressionReason, lesions ? JSON.stringify(lesions) : null, req.params.id);
+          suppressionReason, lesions ? JSON.stringify(lesions) : null, lesions ? 1 : null, modelVersion, req.params.id);
 
     // Only once the row points at the new files: a crash between writing them
     // and committing the row would otherwise leave the case pointing at a map
@@ -1513,6 +1516,7 @@ app.delete("/api/cases/:id", auth, async (req, res) => {
   // Rows first: if the unlinks fail we are left with unreferenced files, which
   // is untidy. The reverse order leaves a case pointing at nothing, which is a
   // bug the doctor sees.
+  db.prepare("DELETE FROM contest_feedback WHERE CaseID = ? AND DoctorID = ?").run(req.params.id, req.doctorId);
   db.prepare("DELETE FROM reviews WHERE CaseID = ?").run(req.params.id);
   db.prepare("DELETE FROM predictions WHERE CaseID = ?").run(req.params.id);
   db.prepare("DELETE FROM cases WHERE CaseID = ?").run(req.params.id);
