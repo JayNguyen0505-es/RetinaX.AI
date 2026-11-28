@@ -1,9 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
 import { api, GRADES, gradeVar } from "../api.js";
-import ApiImage from "../ApiImage.jsx";
-import RegionOverlay from "../RegionOverlay.jsx";
-import LesionBar, { LESIONS } from "../LesionBar.jsx";
+import LesionReview from "../LesionReview.jsx";
 import NextEyeButton from "./NextEyeButton.jsx";
 import useLeaveGuard from "../useLeaveGuard.js";
 
@@ -11,34 +9,23 @@ const when = (iso) =>
   new Date(iso).toLocaleString("en-GB",
     { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
-const METHODS = [
-  { key: "cam", label: "Grad-CAM" },
-];
-
-const SUPPRESSED = {
-  grade_0: "No retinopathy was found, so there is nothing for an explanation to point at. A map drawn here would mark noise.",
-  outside_fov: "Most of the model's attention fell outside the retina — on the crop edge or the black border — so the map describes the photograph, not the eye. It has not been shown.",
-  no_map: "The service returned no explanation map for this image.",
-};
-
 // Remount per case. Going from one eye to the other keeps the same route
 // component alive, so without a key the previous eye's half-made assessment,
 // edit form, amend mode and delete dialog would carry over to the new eye and
 // could be saved against a photograph the doctor has not looked at yet.
-export default function CaseDetail() {
+export default function CaseDetail({onDirtyChange}) {
   const { id } = useParams();
-  return <CaseDetailInner key={id} />;
+  return <CaseDetailInner key={id} onDirtyChange={onDirtyChange} />;
 }
 
-function CaseDetailInner() {
+function CaseDetailInner({onDirtyChange}) {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
   const [c, setCase] = useState(null);
   const [error, setError] = useState(null);
 
-  const [overlay, setOverlay] = useState("Default");
-  const [opacity, setOpacity] = useState(0.62);
+  const [reviewDirty, setReviewDirty] = useState(false);
 
   const [agreement, setAgreement] = useState(null);
   const [corrected, setCorrected] = useState(null);
@@ -63,10 +50,12 @@ function CaseDetailInner() {
 
   // A typed note is unsaved work before any agree/disagree is picked. It was
   // missing from this test, so leaving threw the text away without asking.
-  const dirty = editing !== null || agreement !== null
+  const dirty = reviewDirty || editing !== null || agreement !== null
     || corrected !== null || reason.trim() !== "";
 
   useLeaveGuard(dirty);
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   useEffect(() => {
     if (!confirmDelete) return;
@@ -84,12 +73,6 @@ function CaseDetailInner() {
         .then((row) => {
           if (!alive) return;
           setCase(row);
-          const has = row.overlays || [];
-          setOverlay(
-            row.regions?.length ? "regions"
-              : has.includes("cam") ? "cam"
-              : "Default"
-          );
           if (row.status === "PROCESSING") timer = setTimeout(load, 2000);
         })
         .catch((e) => alive && setError(e.message));
@@ -133,13 +116,12 @@ function CaseDetailInner() {
     }
   }
 
-  async function redraw({ ccem }) {
+  async function redraw() {
     setExplaining("cam");
     setExplainError(null);
     try {
       const updated = await api.explain(id, { ccem: false });
       setCase(updated);
-      setOverlay("cam");
     } catch (err) {
       setExplainError(err.message);
     } finally {
@@ -191,11 +173,6 @@ function CaseDetailInner() {
 
   const available = c.overlays || [];
 
-  const activeLesion = overlay.startsWith("lesion:") ? overlay.slice(7) : null;
-  const lesionShown = (c.lesions?.classes || []).find((l) => l.key === activeLesion);
-  const lesionName = LESIONS.find((l) => l.key === activeLesion)?.name ?? activeLesion;
-  const regions = c.regions || [];
-  const suppressed = c.suppressionReason ? SUPPRESSED[c.suppressionReason] : null;
   const reviewed = c.status === "REVIEWED";
   const graded = c.status === "GRADED";
   const processing = c.status === "PROCESSING";
@@ -203,7 +180,7 @@ function CaseDetailInner() {
   const canSave = agreement === "AGREE" || (agreement === "DISAGREE" && corrected != null && reason.trim());
 
   return (
-    <div className="page stack" style={{ gap: 16 }}>
+    <div className="page stack case-review-page" style={{ gap: 16 }}>
       <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
         <div className="stack" style={{ gap: 4 }}>
           <Link to="/cases" className="muted" style={{ fontSize: 16, color: "var(--accent)", fontWeight: 600 }} onClick={goToCases}>← My cases</Link>
@@ -234,103 +211,15 @@ function CaseDetailInner() {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 380px", gap: 18, alignItems: "start" }}>
+      <LesionReview key={JSON.stringify([c.id, c.lesions, c.imageSize])}
+                    caseData={c} onDirtyChange={setReviewDirty}
+                    onRedraw={c.grade != null ? redraw : null}
+                    redrawing={explaining} redrawError={explainError} />
 
-        <div className="card stack" style={{ overflow: "hidden" }}>
-          <div className="viewer" style={{ height: 560 }}>
-            <ApiImage path={`/api/cases/${c.id}/image`} alt="Fundus photograph" />
-            {overlay === "regions" && (
-              <RegionOverlay regions={regions} size={c.imageSize} />
-            )}
-            {lesionShown && (
-              <RegionOverlay tone="lesion" size={c.imageSize}
-                             label={`${lesionShown.count} ${lesionName} marked`}
-                             regions={(lesionShown.polygons || []).map((p, i) => ({ polygon: p, rank: i + 1 }))} />
-            )}
-            {overlay !== "Default" && overlay !== "regions" && !activeLesion && (
-              <ApiImage className="overlay" path={`/api/cases/${c.id}/heatmap/${overlay}`}
-                        alt={`${overlay.toUpperCase()} explanation overlay`} style={{ opacity }} />
-            )}
-          </div>
-          <div className="row" style={{ gap: 16, padding: "12px 16px", borderTop: "1px solid var(--line)" }}>
-            <span style={{ fontSize: 13.5, fontWeight: 500 }}>Overlay</span>
-            <div className="seg">
-              <button type="button" aria-pressed={overlay === "Default"}
-                      onClick={() => setOverlay("Default")}>Default</button>
-              {regions.length > 0 && (
-                <button type="button" aria-pressed={overlay === "regions"}
-                        onClick={() => setOverlay("regions")}
-                        title="The strongest areas of the model's attention, outlined over the photograph">
-                  Regions
-                </button>
-              )}
-              {METHODS.filter((m) => available.includes(m.key)).map((m) => (
-                <button key={m.key} type="button" aria-pressed={overlay === m.key}
-                        onClick={() => setOverlay(m.key)}>{m.label}</button>
-              ))}
-            </div>
-            <input className="grow" type="range" min="0" max="1" step="0.01" value={opacity}
-                   onChange={(e) => setOpacity(Number(e.target.value))}
-                   disabled={overlay === "Default" || overlay === "regions" || !!activeLesion}
-                   aria-label="Overlay opacity" />
-            <span className="mono muted" style={{ fontSize: 12.5, width: 40 }}>
-              {Math.round(opacity * 100)}%
-            </span>
-          </div>
-          <LesionBar lesions={c.lesions} active={activeLesion}
-                     onPick={(k) => setOverlay(k ? `lesion:${k}` : "Default")} />
-
-          {lesionShown && (
-            <>
-              <div style={{ borderTop: "1px solid var(--line)", margin: "0 16px" }} />
-              <div className="muted" style={{ fontSize: 12.5, padding: "12px 16px", lineHeight: 1.5 }}>
-                <strong>{lesionShown.count} area{lesionShown.count === 1 ? "" : "s"}</strong>{" "}
-                marked as <strong>{lesionName}</strong>. These marks come from a separate lesion
-                model, not from the model that graded this eye {c.grade}. The two can disagree,
-                and neither replaces your reading.
-                {lesionShown.reliability && lesionShown.reliability !== "established" && (
-                  <>
-                    {" "}This class is <strong>experimental</strong>
-                    {lesionShown.recall != null && (
-                      <> — in validation it found {Math.round(lesionShown.recall * 100)}% of them,
-                        measured on {lesionShown.gt_lesions} lesions</>
-                    )}. Treat these marks as hints, not findings.
-                  </>
-                )}
-              </div>
-            </>
-          )}
-
-          {available.length === 0 && (
-            <div className="muted" style={{ fontSize: 12.5, padding: "0 16px 12px" }}>
-              {suppressed || "No explanation map was returned for this image."}
-            </div>
-          )}
-          {overlay === "regions" && (
-            <div className="muted" style={{ fontSize: 12.5, padding: "0 16px 12px", lineHeight: 1.5 }}>
-              {regions.length} area{regions.length > 1 ? "s" : ""} where the model's evidence for
-              grade {c.grade} was strongest. These are{" "}
-              <strong>attention regions, not detected lesions</strong> — the outline shows where
-              the grading model looked, and is deliberately wider than any lesion inside it.
-            </div>
-          )}
-          {c.grade != null && (
-            <div className="stack" style={{ gap: 8, padding: "0 16px 14px" }}>
-              <div className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
-                Grad-CAM heat map: where the grading model looked, not what it found.
-                Redrawing recomputes the map from the current model. The grade stays as it is.
-              </div>
-              {explainError && <div className="err">{explainError}</div>}
-              <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-                <button className="btn btn-ghost" onClick={redraw} disabled={Boolean(explaining)} title="Re-runs Grad-CAM and redraws the overlay. The grade is not recomputed.">
-                  {explaining ? "Redrawing…" : "Redraw overlay"}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="stack" style={{ gap: 14 }}>
+      <section className="case-assessment-area" aria-labelledby="case-assessment-title">
+        <h2 id="case-assessment-title" className="case-assessment-title">Your clinical assessment</h2>
+        <p className="muted">Save your assessment here. Lesion review drafts are exported separately above.</p>
+        <div className="case-assessment-grid">
           {editing ? (
             <form className="card stack" style={{ padding: 16, gap: 12 }} onSubmit={saveDetails}>
               <div className="label">Correct patient details</div>
@@ -642,7 +531,7 @@ function CaseDetailInner() {
             </div>
           )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }
