@@ -38,6 +38,7 @@ function Help({open, onClose}) {
   },[open]);
   return <dialog ref={dialog} className="lr-help" aria-labelledby="lr-help-title"
     onCancel={e=>{e.preventDefault();onClose();}} onClose={onClose}
+    onKeyDown={e=>{if(e.key==='Escape') {e.preventDefault();e.stopPropagation();onClose();}}}
     onClick={e=>{if(e.target===e.currentTarget) onClose();}}>
     <div className="lr-help-content">
       <div className="lr-heading"><h2 id="lr-help-title">Review shortcuts</h2><button type="button" className="lr-button" onClick={onClose} aria-label="Close shortcut help">Close</button></div>
@@ -95,6 +96,10 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
   const after = useMemo(()=>previewGrade(marks,c.lesions,frame),[marks,c.lesions,frame?.width,frame?.height]);
   const zoomLevel = width/view.width;
   const pixelScale = Math.min(viewport.width/view.width,viewport.height/view.height);
+  const explanationNotice = c.suppressionReason==='outside_fov'
+    ? 'Attention map withheld: model attention fell outside the retinal field.'
+    : !c.overlays?.includes('cam') && !c.regions?.length
+      ? 'No attention map was provided for this image.' : null;
 
   useEffect(()=>{onDirtyChange(dirty);},[dirty,onDirtyChange]);
   useEffect(()=>{
@@ -263,7 +268,7 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
       if(e.key==='Escape') {
         if(selected) closePopover();setAdding(false);setSketch(null);return;
       }
-      if(e.target.closest?.('input,textarea,select,[contenteditable="true"]')) return;
+      if(e.target.closest?.('textarea,select,input:not([type="checkbox"]):not([type="range"]),[contenteditable="true"]')) return;
       if(e.target!==document.body && !root.current?.contains(e.target)) return;
       const key=e.key.toLowerCase();
       if((e.ctrlKey || e.metaKey) && key!=='z') return;
@@ -358,7 +363,7 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
             <label className="lr-field">Change type<select value={selected.key} onChange={e=>changeType(e.target.value)}>{REVIEW_TYPES.map(t=><option key={t.key} value={t.key}>{t.key} · {t.name}</option>)}</select></label>
             <button type="button" className="lr-button lr-note-toggle" aria-expanded={noteOpen} onClick={()=>{setNoteOpen(v=>!v);requestAnimationFrame(()=>noteInput.current?.focus());}}>Note{selected.note?' · added':''}</button>
             {noteOpen && <label className="lr-field">Lesion note<textarea ref={noteInput} value={selected.note} maxLength={1000} rows="2" placeholder="Describe your observation" onChange={e=>patchSelected({note:e.target.value},`note:${selected.id}`)} /></label>}
-            {selected.source==='clinician' ? <button type="button" className="lr-text-button" onClick={()=>{edit(xs=>xs.filter(m=>m.id!==selected.id));closePopover();}}>Remove added lesion</button> : <button type="button" className="lr-text-button" onClick={()=>patchSelected({key:selected.originalKey,state:'unreviewed',note:''})}>Reset this proposal</button>}
+            {selected.source==='clinician' ? <button type="button" className="lr-text-button" onClick={()=>{edit(xs=>xs.filter(m=>m.id!==selected.id));closePopover();}}>Remove added lesion</button> : <button type="button" className="lr-text-button" onClick={()=>{patchSelected({key:selected.originalKey,state:'unreviewed',note:''});setLayers(l=>({...l,[selected.originalKey]:true}));}}>Reset this proposal</button>}
           </div>}
         </div>
         <div className="lr-navigation" role="group" aria-label="Zoom and pan">
@@ -376,6 +381,7 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
           <label className="lr-opacity">Overlay opacity <output>{Math.round(opacity*100)}%</output><input type="range" min="0.15" max="1" step="0.05" value={opacity} onChange={e=>setOpacity(Number(e.target.value))} /></label>
         </div>
         {mode!=='photo' && <p className="lr-muted lr-context-note">Attention shows where the grading model looked; these regions are separate from the lesion proposals.{mode==='cam' && heatmap.error?' Attention map unavailable.':''}</p>}
+        {explanationNotice && <p className="lr-muted lr-context-note">{explanationNotice}</p>}
         <div className="lr-legend" aria-label="Lesion review state legend">
           <span><i className="lr-legend-line is-dashed" />Unreviewed</span><span><i className="lr-legend-line" />Confirmed</span><span><i className="lr-legend-line is-struck" />Rejected</span><span><i className="lr-legend-added">+</i>Clinician-added</span>
         </div>
@@ -390,7 +396,7 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
         {onRedraw && <div className="lr-redraw"><button type="button" className="lr-button" onClick={onRedraw} disabled={redrawing || hasEdits}>{redrawing?'Redrawing…':'Redraw attention map'}</button><span className="lr-muted">{hasEdits?'Reset the draft before requesting new model evidence.':'Recomputes the attention map; the saved model grade stays the same.'}</span>{redrawError && <p className="err">{redrawError}</p>}</div>}
       </div>
       <aside className="lr-review-column" aria-labelledby="lr-list-title">
-        <div className="lr-list-header"><div className="lr-heading"><h3 id="lr-list-title">Lesion review</h3><span className="lr-count">{total} proposals</span></div><p role="status" className="lr-progress-label">{reviewed} of {total} proposals reviewed{total && reviewed===total?' · Complete':''}</p><progress max={total || 1} value={reviewed} aria-label="Lesion review progress" /><button type="button" className="lr-button lr-primary" onClick={nextUnreviewed} disabled={!remaining.length || !canEdit} aria-keyshortcuts="N">Next unreviewed <kbd>N</kbd></button></div>
+        <div className="lr-list-header"><div className="lr-heading"><h3 id="lr-list-title">Lesion review</h3><span className="lr-count">{total} visible proposals</span></div><p role="status" className="lr-progress-label">{reviewed} of {total} visible proposals reviewed{total && reviewed===total && !after.unlocalized.length?' · Complete':''}{after.unlocalized.length?' · Boundaries missing':''}</p><progress max={total || 1} value={reviewed} aria-label="Lesion review progress" /><button type="button" className="lr-button lr-primary" onClick={nextUnreviewed} disabled={!remaining.length || !canEdit} aria-keyshortcuts="N">Next unreviewed <kbd>N</kbd></button></div>
         <div className="lr-lesion-list">
           {classes.map(source=>{
             const info=typeInfo(source.key), group=marks.filter(m=>m.key===source.key);

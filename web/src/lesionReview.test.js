@@ -49,3 +49,26 @@ test('diff exposes both removed and added rationale with readable labels',()=>{
   assert.deepEqual(traceDiff(['MA 1','NV unknown'],['HE 1','NV unknown']),[
     {kind:'removed',text:'MA 1'},{kind:'added',text:'HE 1'},{kind:'unchanged',text:'NV unknown'}]);
 });
+test('a note is one undoable transaction and a new decision breaks that transaction',()=>{
+  const marks=initialMarks(lesions);
+  let h={past:[],present:marks,future:[]};
+  for(const note of ['s','sy','synthetic note']) h=reviewHistory(h,{type:'edit',group:'note:MA-0',update:xs=>xs.map(m=>({...m,note}))});
+  assert.equal(h.past.length,1);
+  h=reviewHistory(h,{type:'undo'});
+  assert.equal(h.present[0].note,'');
+  h=reviewHistory(h,{type:'redo'});
+  assert.equal(h.present[0].note,'synthetic note');
+  h=reviewHistory(h,{type:'edit',update:xs=>xs.map(m=>({...m,state:'confirmed'}))});
+  h=reviewHistory(h,{type:'edit',group:'note:MA-0',update:xs=>xs.map(m=>({...m,note:'new note'}))});
+  assert.equal(h.past.length,3);
+});
+test('severe proxy requires evidence in every quadrant; a few haemorrhages are moderate',()=>{
+  const assessed={classes:['MA','HE','EX','SE','IRMA','NV'].map(key=>({key,state:'none',count:0,polygons:[]}))};
+  const he=[];
+  for(const [q,[x,y]] of [[100,100],[500,100],[100,500],[500,500]].entries()) {
+    for(let i=0;i<21;i++) he.push(addedMark({x,y},{x,y},'HE',size,`${q}-${i}`));
+  }
+  assert.equal(previewGrade(he,assessed,size).grade,3);
+  assert.equal(previewGrade(he.slice(0,-1),assessed,size).grade,2);
+  assert.equal(previewGrade([addedMark({x:100,y:100},{x:100,y:100},'IRMA',size,'irma-1')],assessed,size).grade,2);
+});

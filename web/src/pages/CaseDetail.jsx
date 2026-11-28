@@ -13,12 +13,12 @@ const when = (iso) =>
 // component alive, so without a key the previous eye's half-made assessment,
 // edit form, amend mode and delete dialog would carry over to the new eye and
 // could be saved against a photograph the doctor has not looked at yet.
-export default function CaseDetail() {
+export default function CaseDetail({onDirtyChange}) {
   const { id } = useParams();
-  return <CaseDetailInner key={id} />;
+  return <CaseDetailInner key={id} onDirtyChange={onDirtyChange} />;
 }
 
-function CaseDetailInner() {
+function CaseDetailInner({onDirtyChange}) {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -54,6 +54,8 @@ function CaseDetailInner() {
     || corrected !== null || reason.trim() !== "";
 
   useLeaveGuard(dirty);
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   useEffect(() => {
     if (!confirmDelete) return;

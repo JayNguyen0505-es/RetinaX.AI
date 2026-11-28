@@ -13,6 +13,7 @@ import ModelStatus from "./ModelStatus.jsx";
 export default function App() {
     const [me, setMe] = useState(undefined); // undefined = still checking
     const [newCaseDirty, setNewCaseDirty] = useState(false);
+    const [caseDirty, setCaseDirty] = useState(false);
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -92,13 +93,14 @@ export default function App() {
     }
 
     async function signOut() {
+        if (caseDirty && !window.confirm("You have unsaved changes. Signing out will discard them. Continue?")) return;
         await api.logout();
         setMe(null);
         navigate("/");
     }
 
     function goToLanding(e) {
-        if (!newCaseDirty) return;
+        if (!newCaseDirty && !caseDirty) return;
         e.preventDefault();
         if (window.confirm("You have unsaved changes. Leaving this page will discard them. Continue?")) {
             navigate("/");
@@ -127,7 +129,7 @@ export default function App() {
             <Routes>
                 <Route path="/cases" element={<Cases />} />
                 <Route path="/cases/new" element={<NewCase onDirtyChange={setNewCaseDirty} />} />
-                <Route path="/cases/:id" element={<CaseDetail />} />
+                <Route path="/cases/:id" element={<CaseDetail onDirtyChange={setCaseDirty} />} />
                 <Route path="*" element={<Navigate to="/cases" replace />} />
             </Routes>
             <ChatbotPopup />
