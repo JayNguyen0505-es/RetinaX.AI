@@ -1,0 +1,8 @@
+# Install only into a dedicated environment with the existing DGX torch build.
+-r requirements.txt
+pydantic>=2
+scipy
+opencv-python-headless
+# CPU-only development checks:
+pytest
+httpx

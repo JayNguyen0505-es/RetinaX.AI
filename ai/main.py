@@ -800,6 +800,7 @@ async def infer(
         # different claim from `regions`, which is where the GRADING model
         # looked. null when no lesion model is loaded.
         "lesions": lesions,
+        "model_version": os.environ.get("LESION_MODEL_VERSION", "lesion-v0") if LESIONS is not None else None,
         # The frame those coordinates are in. Without it the browser cannot
         # place a box: it knows how big the photograph is on screen, not how
         # big it is in pixels, and the two are never the same number.
@@ -812,3 +813,8 @@ async def infer(
         # nobody has measured. See confidence.py.
         "confidence": conf,
     }
+
+# Defaults are off; importing this adapter starts no models, jobs or sockets.
+from contest_bridge import create_router as create_contest_router
+from contest_predictor import loaded_predictor
+app.include_router(create_contest_router(predictor=loaded_predictor(lambda: LESIONS)))

@@ -150,3 +150,7 @@ def predict(img):   # your transform, forward pass, CAM / CCEM
 Then replace `THRESHOLDS = [0.57, 1.48, 2.51, 3.42]` with your Nelder-Mead cut
 points. `GET /health` reporting `model_loaded: true` is how you know the real
 weights are live.
+
+The optional contest and grounded-explanation adapters are documented in
+[docs/CONTEST_V2.md](../docs/CONTEST_V2.md). Their feature flags default to off;
+imports start no additional models or training jobs.
