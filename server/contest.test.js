@@ -118,3 +118,28 @@ test('queued feedback survives reopening the SQLite file',async t=>{
   try {assert.equal(reopened.prepare('SELECT Status FROM contest_feedback WHERE FeedbackID=?').get(body.feedback_id).Status,'queued');}
   finally{reopened.close();}
 });
+
+test('free-text feedback notes remain in local storage and are excluded from AI payloads',async t=>{
+  const {request,calls,db}=await setup(t);
+  const data={...payload(),note:'Local review note',decisions:[{lesion_id:'MA-0',action:'confirm',note:'Local mark note'}]};
+  const created=await request('/cases/case-1/feedback',{method:'POST',body:data});
+  await request(`/cases/case-1/feedback/${created.body.feedback_id}/validate`,{method:'POST',body:{}});
+  const validation=calls.find(c=>c.path==='/feedback/validate').body.feedback;
+  assert.equal(validation.note,undefined);assert.equal(validation.decisions[0].note,undefined);
+  const saved=JSON.parse(db.prepare('SELECT Payload FROM contest_feedback WHERE FeedbackID=?').get(created.body.feedback_id).Payload);
+  assert.equal(saved.note,'Local review note');
+  db.prepare("UPDATE contest_feedback SET Status='validated' WHERE FeedbackID=?").run(created.body.feedback_id);
+  await request('/chat/explain',{method:'POST',body:{case_id:'case-1',lang:'en'}});
+  const evidence=calls.find(c=>c.path==='/explain').body.validated_feedback[0];
+  assert.equal(evidence.note,undefined);assert.equal(evidence.decisions[0].note,undefined);
+});
+
+test('successful promotion is still acknowledged if the follow-up status synchronization fails',async t=>{
+  let reads=0;
+  const {request}=await setup(t,{ai:async path=>{
+    if(path==='/model/versions') {if(++reads>1)throw Error('temporarily unavailable');return [{version:'lesion-v1',status:'candidate',canary:{passed:true}}];}
+    return {version:'lesion-v1',status:'active'};
+  }});
+  const result=await request('/model/promote',{user:'admin',method:'POST',body:{version:'lesion-v1'}});
+  assert.equal(result.status,200);assert.equal(result.body.status,'active');assert.equal(result.body.feedback_sync_pending,true);
+});

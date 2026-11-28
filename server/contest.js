@@ -34,6 +34,9 @@ export function validateFeedback(body, row) {
   return {model_version:body.model_version, scribbles:body.scribbles.map(({id,lesion_type,polarity,brush_px,points,created_at})=>({id,lesion_type,polarity,brush_px,points,created_at})),
     decisions:body.decisions.map(({lesion_id,action,new_type,polygon,note})=>({lesion_id,action,new_type,polygon,note})), reason_codes:body.reason_codes, note:body.note || ''};
 }
+export function geometryFeedback({note:_note,decisions=[],...rest}) {
+  return {...rest,decisions:decisions.map(({note:_decisionNote,...decision})=>decision)};
+}
 export function initFeedbackSchema(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS contest_feedback (
     FeedbackID TEXT PRIMARY KEY, CaseID TEXT NOT NULL, DoctorID TEXT NOT NULL,
@@ -52,7 +55,7 @@ export function aiProxy({baseUrl, token='', fetchImpl=fetch}) {
     return result;
   };
 }
-export function contestRouter({db, auth, ownCase, limits=[], ai, enabled=false, explainEnabled=false, isAdmin=adminFor, imageReader=readFile}) {
+export function contestRouter({db, auth, ownCase, limits=[], explainLimits=limits, ai, enabled=false, explainEnabled=false, isAdmin=adminFor, imageReader=readFile}) {
   initFeedbackSchema(db);
   const router=express.Router();
   const wrap=fn=>(req,res,next)=>Promise.resolve().then(()=>fn(req,res)).catch(next);
@@ -62,7 +65,7 @@ export function contestRouter({db, auth, ownCase, limits=[], ai, enabled=false, 
   const owned=req=>{const row=ownCase(req.params.id || req.body?.case_id,req.doctorId);if(!row)fail(404,'Case not found');return row;};
   const pseudonym=id=>createHash('sha256').update(`retinax-reviewer:${id}`).digest('hex').slice(0,32);
   const evidence=async(row,req)=>({case_id:row.CaseID, image_b64:(await imageReader(row.ImagePath)).toString('base64'), image_size:[row.ImageWidth,row.ImageHeight],
-    model_grade:row.Grade, validated_feedback:db.prepare("SELECT FeedbackID, Payload FROM contest_feedback WHERE CaseID=? AND DoctorID=? AND Status='validated' ORDER BY CreatedAt DESC LIMIT 20").all(row.CaseID,req.doctorId).map(f=>({...JSON.parse(f.Payload),feedback_id:f.FeedbackID})), lesions:JSON.parse(row.Lesions || 'null'), regions:JSON.parse(row.Regions || '[]'),
+    model_grade:row.Grade, validated_feedback:db.prepare("SELECT FeedbackID, Payload FROM contest_feedback WHERE CaseID=? AND DoctorID=? AND Status='validated' ORDER BY CreatedAt DESC LIMIT 20").all(row.CaseID,req.doctorId).map(f=>({...geometryFeedback(JSON.parse(f.Payload)),feedback_id:f.FeedbackID})), lesions:JSON.parse(row.Lesions || 'null'), regions:JSON.parse(row.Regions || '[]'),
     reviewer:{id:pseudonym(req.doctorId),agreement:row.Agreement,corrected_grade:row.CorrectedGrade}, model_version:row.LesionModelVersion || req.body?.model_version});
   const dto=row=>({feedback_id:row.FeedbackID,status:row.Status,reasons:JSON.parse(row.Reasons),...(row.UsedInModel?{used_in_model:row.UsedInModel}:{}),created_at:row.CreatedAt});
   const feedbackRow=req=>{owned(req);const row=db.prepare('SELECT * FROM contest_feedback WHERE FeedbackID=? AND CaseID=? AND DoctorID=?').get(req.params.feedbackId,req.params.id,req.doctorId);if(!row)fail(404,'Feedback not found');return row;};
@@ -70,7 +73,7 @@ export function contestRouter({db, auth, ownCase, limits=[], ai, enabled=false, 
     if(row.Status!=='queued') return row;
     try {
       const record=owned(req);
-      const feedback={...JSON.parse(row.Payload),feedback_id:row.FeedbackID,case_id:row.CaseID};
+      const feedback={...geometryFeedback(JSON.parse(row.Payload)),feedback_id:row.FeedbackID,case_id:row.CaseID};
       const result=await ai('/feedback/validate',{feedback,...await evidence(record,req)});
       if(!['validated','quarantined','rejected'].includes(result.status) || !Array.isArray(result.reasons) || !result.reasons.every(x=>text(x,200))) fail(502,'Invalid validation response');
       db.prepare("UPDATE contest_feedback SET Status=?, Reasons=? WHERE FeedbackID=? AND Status='queued'").run(result.status,JSON.stringify(result.reasons),row.FeedbackID);
@@ -124,14 +127,16 @@ export function contestRouter({db, auth, ownCase, limits=[], ai, enabled=false, 
       if(candidate?.status!=='candidate' || candidate?.canary?.passed!==true) fail(409,'Candidate has not passed anchor checks');
     }
     const result=await ai(`/model/${action}`,action==='retrain'?{requested_by:pseudonym(req.doctorId)}:{[key]:req.body[key]},{admin:true});
-    if(action==='promote') {
+    if(action==='promote') try {
       const versions=await ai('/model/versions',undefined,{admin:true});
       const active=versions.find(v=>v.version===req.body.version && v.status==='active');
       for(const id of active?.trained_on_feedback_ids || []) db.prepare("UPDATE contest_feedback SET UsedInModel=? WHERE FeedbackID=? AND Status='validated'").run(active.version,id);
+    } catch {
+      return res.json({...result,feedback_sync_pending:true});
     }
     res.json(result);
   }));
-  router.post('/chat/explain',...limits,wrap(async(req,res)=>{
+  router.post('/chat/explain',...explainLimits,wrap(async(req,res)=>{
     if(!explainEnabled) fail(503,'Image-grounded explanations are disabled');
     if(!['vi','en'].includes(req.body?.lang) || (req.body.question!=null && !text(req.body.question,2000))) fail(400,'Invalid explanation question or language');
     const row=owned(req);

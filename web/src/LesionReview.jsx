@@ -142,7 +142,7 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
     catch(e){setUncertaintyError(e.message);}finally{setUncertaintyBusy(false);}
   }
   function focusUncertain(region) {
-    setAdding(false);setTool('pan');setSelectedId(null);setSelectedUncertain(region.id);setLayers(l=>({...l,[region.key]:true}));setShowUncertainty(true);
+    setAdding(false);setTool('pan');setSelectedId(null);setSelectedUncertain(region.id);setAddType(region.key);setLayers(l=>({...l,[region.key]:true}));setShowUncertainty(true);
     const p=centre(region),b=bounds(region),w=clamp(Math.max(b.width*2,b.height*2*width/height),width/8,width);
     setView(constrain({x:p.x-w/2,y:p.y-w*height/width/2,width:w,height:w*height/width}));
   }
@@ -220,7 +220,7 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
     if((adding || tool!=='pan') && !inside) {gesture.current={kind:'cancel'};return;}
     if(tool==='brush' || tool==='eraser') {
       setSelectedId(null);setSelectedUncertain(null);
-      const stroke={id:`stroke-${crypto.randomUUID()}`,lesion_type:addType,polarity,brush_px:brush,points:[strokePoint(p,frame)],created_at:new Date().toISOString()};
+      const stroke={id:`stroke-${globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${++nextId.current}`}`,lesion_type:addType,polarity,brush_px:brush,points:[strokePoint(p,frame)],created_at:new Date().toISOString()};
       gesture.current={kind:tool,stroke,last:stroke.points[0],erased:new Set()};
       if(tool==='eraser') for(const s of scribbles)if(s.lesion_type===addType && eraserHits(s,stroke.points[0],stroke.points[0],brush/2))gesture.current.erased.add(s.id);
       setLiveStroke(tool==='brush'?stroke:{erased:[...gesture.current.erased]});return;
@@ -279,11 +279,13 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
     }
     gesture.current=null;
     if(g.kind==='brush') {
+      const end=pointAt(e.clientX,e.clientY);
+      if(end && g.stroke.points.length<4096) {const pt=strokePoint(end,frame);if(Math.hypot(pt[0]-g.last[0],pt[1]-g.last[1])>=.5)g.stroke.points.push(pt);}
       if(scribbles.length>=256)setNotice('Stroke limit reached. Erase a stroke before adding another.');
       else editDocument(doc=>({...doc,scribbles:[...doc.scribbles,g.stroke]}));
       setLiveStroke(null);return;
     }
-    if(g.kind==='eraser') {editDocument(doc=>({...doc,scribbles:doc.scribbles.filter(s=>!g.erased.has(s.id))}));setLiveStroke(null);return;}
+    if(g.kind==='eraser') {const end=pointAt(e.clientX,e.clientY);if(end)for(const s of scribbles)if(s.lesion_type===addType && eraserHits(s,g.last,strokePoint(end,frame),brush/2))g.erased.add(s.id);editDocument(doc=>({...doc,scribbles:doc.scribbles.filter(s=>!g.erased.has(s.id))}));setLiveStroke(null);return;}
     if(g.kind==='add') {
       const end=pointAt(e.clientX,e.clientY) || g.start;
       const mark=addedMark(g.start,end,addType,frame,`added-${++nextId.current}`);
@@ -326,7 +328,7 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
       else if(key==='z') {e.preventDefault();undoRedo(e.shiftKey?'redo':'undo');}
       else if(/^[1-6]$/.test(key)) {
         e.preventDefault();const type=TYPE_KEYS[Number(key)-1];
-        if(adding) setAddType(type);else changeType(type);
+        if(adding || tool!=='pan') setAddType(type);else changeType(type);
       }
     };
     window.addEventListener('keydown',onKey);return ()=>window.removeEventListener('keydown',onKey);
@@ -364,8 +366,8 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
             <label className="lr-field">Brush size · {brush} original px<input aria-label="Brush size in original image pixels" type="range" min="1" max="128" value={brush} onChange={e=>setBrush(Number(e.target.value))} /></label>
           </div>
           <p className="lr-muted lr-context-note">Strokes use the selected lesion type above. Positive = solid; negative = dashed. Eraser removes whole strokes of that type. {scribbles.length} vector strokes.</p>
-          <div className="lr-toolbar"><button type="button" className="lr-button" disabled={!canEdit || uncertaintyBusy || Boolean(uncertainty)} onClick={loadUncertainty}>{uncertaintyBusy?'Loading uncertainty…':'Load uncertainty'}</button><label className="lr-toggle"><input type="checkbox" checked={showUncertainty} disabled={!uncertainty} onChange={e=>setShowUncertainty(e.target.checked)} />Uncertainty overlay</label></div>
-          {uncertainty && <p className="lr-muted lr-context-note">{!c.modelVersion?'Current model uncertainty · saved prediction version unavailable · ':''}{uncertainty.method} · {uncertainty.calibrated?'calibrated':'uncalibrated'} · {uncertainty.model_version}</p>}
+          <div className="lr-toolbar"><button type="button" className="lr-button" disabled={!canEdit || uncertaintyBusy || Boolean(uncertainty)} onClick={loadUncertainty}>{uncertaintyBusy?'Loading uncertainty…':'Load uncertainty'}</button><label className="lr-toggle"><input type="checkbox" checked={showUncertainty} disabled={!uncertainty} onChange={e=>setShowUncertainty(e.target.checked)} />Uncertainty overlay · {addType}</label></div>
+          {uncertainty && <p className="lr-muted lr-context-note">{uncertainty.fake_model && <strong>Synthetic fixture · fake model · </strong>}{!c.modelVersion?'Current model uncertainty · saved prediction version unavailable · ':''}{uncertainty.method} · {uncertainty.calibrated?'calibrated':'uncalibrated'} · {uncertainty.model_version}</p>}
           {uncertaintyError && <p className="lr-warning" role="alert">{uncertaintyError}</p>}
         </>}
         <div className={`lr-stage ${adding || tool!=='pan'?'is-adding':''}`} ref={stage}>
@@ -389,7 +391,7 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
             {mode==='regions' && (c.regions || []).map((r,i)=><g key={i} className="lr-attention" aria-hidden="true" pointerEvents="none">
               {r.polygon ? <polygon points={r.polygon.map(p=>p.join(',')).join(' ')} vectorEffect="non-scaling-stroke" /> : <rect x={r.x} y={r.y} width={r.w} height={r.h} vectorEffect="non-scaling-stroke" />}
             </g>)}
-            {showUncertainty && TYPE_KEYS.map(key=>{const data=uncertainty?.per_class?.[key],box=data?.map_box;if(!data?.map_png_b64 || !Array.isArray(box) || box.length!==4 || !box.every(Number.isFinite))return null;return <image key={key} href={`data:image/png;base64,${data.map_png_b64}`} x={box[0]} y={box[1]} width={box[2]-box[0]} height={box[3]-box[1]} opacity={opacity*.28} pointerEvents="none" aria-label={`${key} uncertainty map`} />;})}
+            {showUncertainty && TYPE_KEYS.filter(key=>key===addType).map(key=>{const data=uncertainty?.per_class?.[key],box=data?.map_box;if(!data?.map_png_b64 || !Array.isArray(box) || box.length!==4 || !box.every(Number.isFinite))return null;return <image key={key} href={`data:image/png;base64,${data.map_png_b64}`} x={box[0]} y={box[1]} width={box[2]-box[0]} height={box[3]-box[1]} opacity={opacity*.28} pointerEvents="none" aria-label={`${key} uncertainty map`} />;})}
             {showUncertainty && uncertaintyMarks.map(r=><polygon key={r.id} data-uncertainty-id={r.id} points={r.polygon.map(p=>p.join(',')).join(' ')} fill="none" stroke={typeInfo(r.key).color} strokeWidth={r.id===selectedUncertain?4:2} strokeDasharray="3 5" vectorEffect="non-scaling-stroke" pointerEvents="none" opacity={history.present.uncertaintyReviewed.includes(r.id)?.3:1} />)}
             {canEdit && marks.filter(m=>layers[m.key]).map(mark=>{
               const p=centre(mark), b=bounds(mark), info=typeInfo(mark.key), isSelected=selectedId===mark.id;

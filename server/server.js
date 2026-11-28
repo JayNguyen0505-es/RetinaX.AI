@@ -1034,7 +1034,8 @@ function ownCase(id, doctorId) {
 }
 
 app.use('/api', contestRouter({db, auth, ownCase,
-  limits:[chatMinuteLimit, chatHourLimit, chatTokenBudget10m, chatTokenBudgetHour, chatUserConcurrency, chatGlobalConcurrency],
+  limits:[chatMinuteLimit, chatHourLimit, chatUserConcurrency, chatGlobalConcurrency],
+  explainLimits:[chatMinuteLimit, chatHourLimit, chatTokenBudget10m, chatTokenBudgetHour, chatUserConcurrency, chatGlobalConcurrency],
   ai:aiProxy({baseUrl:process.env.CONTEST_AI_URL || process.env.AI_URL, token:process.env.CONTEST_SERVICE_TOKEN || ''}),
   enabled:process.env.CONTEST_V2_ENABLED === '1', explainEnabled:process.env.EXPLAIN_CASE_ENABLED === '1'}));
 

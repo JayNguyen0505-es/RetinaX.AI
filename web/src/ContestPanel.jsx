@@ -10,24 +10,26 @@ function metricRows(metrics,prefix='') {
 }
 const metricText=value=>Number.isFinite(value)?value.toFixed(4):value==null?'—':String(value);
 export function ModelVersionPanel() {
-  const [versions,setVersions]=useState([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[job,setJob]=useState(null);
+  const [versions,setVersions]=useState([]),[error,setError]=useState(''),[busy,setBusy]=useState(false),[job,setJob]=useState(null),[notice,setNotice]=useState('');
   const refresh=()=>api.modelVersions().then(setVersions).catch(e=>setError(e.message));
   useEffect(()=>{refresh();},[]);
   async function action(kind,version) {
     if(!window.confirm(kind==='retrain'?'Start a guarded candidate training job? Promotion requires a separate review.':`${kind==='promote'?'Promote':'Roll back to'} ${version}? This changes the active lesion model for future analyses.`))return;
-    setBusy(true);setError('');
+    setBusy(true);setError('');setNotice('');
     try {
       const result=await api.modelAction(kind,kind==='retrain'?{}:kind==='rollback'?{to_version:version}:{version});
+      setNotice(kind==='retrain'?'Candidate job accepted; promotion requires a separate action.':`${kind==='promote'?'Promotion':'Rollback'} accepted for ${version}.${result.feedback_sync_pending?' Feedback status will synchronize on refresh.':''}`);
       if(result.job_id)setJob({job_id:result.job_id,state:result.state || 'queued'});
       await refresh();
-    }catch(e){setError(e.message);}finally{setBusy(false);}
+    }catch(e){setError(e.message);await refresh();}finally{setBusy(false);}
   }
   return <section className="lr-contest-panel" aria-label="Administrator model versions">
     <h3>Model versions · Administrator</h3><p className="lr-muted">Review candidate results on fixed anchor sets. Promotion always requires your explicit action.</p>
     <div className="lr-toolbar"><button type="button" className="lr-button" disabled={busy} onClick={()=>action('retrain')}>Train candidate</button><button type="button" className="lr-button" disabled={busy} onClick={refresh}>Refresh versions</button></div>
     {job && <p role="status">Job {job.job_id}: {job.state}{job.candidate_version?` · ${job.candidate_version}`:''}{job.error?` · ${job.error}`:''} <button type="button" className="lr-button" onClick={async()=>{try{setJob({...await api.modelJob(job.job_id),job_id:job.job_id});}catch(e){setError(e.message);}}}>Refresh job</button></p>}
+    {notice && <p role="status">{notice}</p>}
     {error && <p role="alert" className="lr-warning">{error}</p>}
-    {versions.map(v=><article key={v.version} className="lr-feedback-item"><strong>{v.version} · {v.status}</strong><p>Parent: {v.parent || 'baseline'} · Anchor checks: {v.canary?.passed===true?'passed':'not passed'}</p><table className="lr-anchor-metrics" aria-label={`Anchor metrics for ${v.version}`}><thead><tr><th scope="col">Anchor metric</th><th scope="col">Parent</th><th scope="col">This version</th></tr></thead><tbody>{metricRows(v.canary?.anchor_metrics).map(([key,value])=><tr key={key}><th scope="row">{key}</th><td>{metricText(metricRows(v.canary?.previous_metrics).find(([name])=>name===key)?.[1])}</td><td>{metricText(value)}</td></tr>)}{!metricRows(v.canary?.anchor_metrics).length && <tr><td colSpan="3">Anchor metrics unavailable</td></tr>}</tbody></table><details><summary>Acceptance tolerances and provenance</summary><pre>{JSON.stringify({tolerance:v.canary?.tolerance,feedback_ids:v.trained_on_feedback_ids},null,2)}</pre></details>
+    {versions.map(v=><article key={v.version} className="lr-feedback-item"><strong>{v.version} · {v.status}</strong>{v.fake_model && <p><strong>Synthetic fixture · fake model</strong></p>}<p>Parent: {v.parent || 'baseline'} · Anchor checks: {v.canary?.passed===true?'passed':'not passed'}</p><table className="lr-anchor-metrics" aria-label={`Anchor metrics for ${v.version}`}><thead><tr><th scope="col">Anchor metric</th><th scope="col">Parent</th><th scope="col">This version</th></tr></thead><tbody>{metricRows(v.canary?.anchor_metrics).map(([key,value])=><tr key={key}><th scope="row">{key}</th><td>{metricText(metricRows(v.canary?.previous_metrics).find(([name])=>name===key)?.[1])}</td><td>{metricText(value)}</td></tr>)}{!metricRows(v.canary?.anchor_metrics).length && <tr><td colSpan="3">Anchor metrics unavailable</td></tr>}</tbody></table><details><summary>Acceptance tolerances and provenance</summary><pre>{JSON.stringify({tolerance:v.canary?.tolerance,feedback_ids:v.trained_on_feedback_ids},null,2)}</pre></details>
       <div className="lr-toolbar"><button type="button" className="lr-button" disabled={busy || v.status!=='candidate' || v.canary?.passed!==true} onClick={()=>action('promote',v.version)}>Promote {v.version}</button><button type="button" className="lr-button" disabled={busy || v.status!=='rolled_back'} onClick={()=>action('rollback',v.version)}>Roll back to {v.version}</button></div></article>)}
   </section>;
 }
