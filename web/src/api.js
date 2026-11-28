@@ -47,6 +47,15 @@ const json = (method, body) => ({
 });
 
 export const api = {
+  contestConfig: () => call('/api/contest/config'),
+  uncertainty: id => call(`/api/cases/${id}/uncertainty`, json('POST',{})),
+  feedback: id => call(`/api/cases/${id}/feedback`),
+  submitFeedback: (id,body) => call(`/api/cases/${id}/feedback`,json('POST',body)),
+  validateFeedback: (id,feedbackId) => call(`/api/cases/${id}/feedback/${feedbackId}/validate`,json('POST',{})),
+  modelVersions: () => call('/api/model/versions'),
+  modelJob: id => call(`/api/model/jobs/${encodeURIComponent(id)}`),
+  modelAction: (action,body) => call(`/api/model/${action}`,json('POST',body)),
+  explainCase: (caseId,question,lang='en') => call('/api/chat/explain',json('POST',{case_id:caseId,question,lang})),
   me: () => call("/api/me"),
   login: (email, password, keepSignedIn) =>
     call("/api/login", json("POST", { email, password, keepSignedIn })),

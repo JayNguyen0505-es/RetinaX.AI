@@ -1,8 +1,10 @@
 import {useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState} from 'react';
-import {API_BASE, API_HEADERS} from './api.js';
+import {api, API_BASE, API_HEADERS} from './api.js';
 import {REVIEW_TYPES, TYPE_KEYS, validFrame, initialMarks, sourceClasses, centre, bounds,
   reviewHistory, addedMark, previewGrade, traceDiff, exportReview} from './lesionReview.js';
 import './lesionReview.css';
+import ContestPanel from './ContestPanel.jsx';
+import {reviewDocument,strokePoint,eraserHits,uncertaintyRegions} from './contestReview.js';
 
 const typeInfo = key => REVIEW_TYPES.find(t => t.key === key);
 const markLabel = m => `${m.key} ${m.source === 'clinician' ? '+' : `#${m.index+1}`}`;
@@ -54,7 +56,7 @@ function Help({open, onClose}) {
         <dt><kbd>?</kbd></dt><dd>Show this help</dd>
       </dl>
       <p>Wheel or pinch to zoom. Drag to pan. Double-click a lesion to zoom to it. Use the zoom and pan buttons with a keyboard.</p>
-      <p className="lr-muted">Reviews stay in this tab until exported. The model grade and your saved assessment are separate.</p>
+      <p className="lr-muted">Reviews stay in this tab until exported or submitted as feedback. The model grade and your saved assessment are separate.</p>
     </div>
   </dialog>;
 }
@@ -64,13 +66,19 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
   const width = frame?.width || 640, height = frame?.height || 640;
   const baseline = useMemo(()=>initialMarks(c.lesions),[c.lesions]);
   const classes = useMemo(()=>sourceClasses(c.lesions),[c.lesions]);
-  const [history, dispatch] = useReducer(reviewHistory, {past:[],present:baseline,future:[]});
-  const marks = history.present;
+  const [history, dispatch] = useReducer(reviewHistory, {past:[],present:reviewDocument(baseline),future:[]});
+  const marks = history.present.marks;
+  const scribbles = history.present.scribbles;
   const [selectedId, setSelectedId] = useState(null);
   const selected = marks.find(m=>m.id===selectedId);
   const [layers,setLayers] = useState(()=>Object.fromEntries(TYPE_KEYS.map(k=>[k,true])));
   const [opacity,setOpacity] = useState(.85);
   const [mode,setMode] = useState('photo');
+  const [tool,setTool]=useState('pan'),[polarity,setPolarity]=useState('positive'),[brush,setBrush]=useState(10);
+  const [capabilities,setCapabilities]=useState(null),[uncertainty,setUncertainty]=useState(null),[uncertaintyError,setUncertaintyError]=useState(''),[uncertaintyBusy,setUncertaintyBusy]=useState(false);
+  const [showUncertainty,setShowUncertainty]=useState(false),[unsureOnly,setUnsureOnly]=useState(false),[selectedUncertain,setSelectedUncertain]=useState(null),[liveStroke,setLiveStroke]=useState(null);
+  const uncertaintyMarks=useMemo(()=>uncertaintyRegions(uncertainty),[uncertainty]);
+  const uncertainRemaining=uncertaintyMarks.filter(r=>!history.present.uncertaintyReviewed.includes(r.id));
   const [adding,setAdding] = useState(false);
   const [addType,setAddType] = useState('MA');
   const [noteOpen,setNoteOpen] = useState(false);
@@ -87,8 +95,9 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
   const image = useImageUrl(`/api/cases/${c.id}/image`);
   const heatmap = useImageUrl(mode==='cam' ? `/api/cases/${c.id}/heatmap/cam` : null);
   const canEdit = Boolean(frame && image.url);
-  const hasEdits = JSON.stringify(marks)!==JSON.stringify(baseline);
-  const dirty = hasEdits && JSON.stringify(marks)!==exported;
+  const snapshot=JSON.stringify(history.present);
+  const hasEdits = snapshot!==JSON.stringify(reviewDocument(baseline));
+  const dirty = hasEdits && snapshot!==exported;
   const reviewed = marks.filter(m=>m.source==='model' && m.state!=='unreviewed').length;
   const total = baseline.length;
   const remaining = marks.filter(m=>m.source==='model' && m.state==='unreviewed');
@@ -101,6 +110,7 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
     : !c.overlays?.includes('cam') && !c.regions?.length
       ? 'No attention map was provided for this image.' : null;
 
+  useEffect(()=>{api.contestConfig().then(setCapabilities).catch(()=>setCapabilities(null));},[]);
   useEffect(()=>{onDirtyChange(dirty);},[dirty,onDirtyChange]);
   useEffect(()=>{
     const observer=new ResizeObserver(entries=>{
@@ -124,7 +134,18 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
     closeButton.current?.focus({preventScroll:true});
   },[selectedId,Boolean(selected)]);
 
-  function edit(update, group) {dispatch({type:'edit',update,group});setNotice('');}
+  function edit(update, group) {dispatch({type:'edit',update:doc=>({...doc,marks:update(doc.marks)}),group});setNotice('');}
+  function editDocument(update) {dispatch({type:'edit',update});setNotice('');}
+  async function loadUncertainty() {
+    setUncertaintyBusy(true);setUncertaintyError('');
+    try {const data=await api.uncertainty(c.id);setUncertainty(data);setShowUncertainty(true);setSelectedUncertain(null);}
+    catch(e){setUncertaintyError(e.message);}finally{setUncertaintyBusy(false);}
+  }
+  function focusUncertain(region) {
+    setAdding(false);setTool('pan');setSelectedId(null);setSelectedUncertain(region.id);setLayers(l=>({...l,[region.key]:true}));setShowUncertainty(true);
+    const p=centre(region),b=bounds(region),w=clamp(Math.max(b.width*2,b.height*2*width/height),width/8,width);
+    setView(constrain({x:p.x-w/2,y:p.y-w*height/width/2,width:w,height:w*height/width}));
+  }
   function patchSelected(patch, group) {
     if(!selected || !canEdit) return;
     edit(xs=>xs.map(m=>m.id===selected.id ? {...m,...patch} : m),group);
@@ -159,7 +180,7 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
   }
   function focusMark(mark, strong=false) {
     if(!canEdit) return;
-    setAdding(false);setSketch(null);setSelectedId(mark.id);setNoteOpen(Boolean(mark.note));
+    setAdding(false);setTool('pan');setSelectedUncertain(null);setSketch(null);setSelectedId(mark.id);setNoteOpen(Boolean(mark.note));
     setLayers(l=>({...l,[mark.key]:true}));
     const p=centre(mark), b=bounds(mark);
     const w=strong ? clamp(Math.max(b.width*5,b.height*5*width/height),width/8,width/2) : Math.min(view.width,width/2);
@@ -167,6 +188,7 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
     requestAnimationFrame(()=>document.getElementById(`lr-row-${mark.id}`)?.scrollIntoView({block:'nearest'}));
   }
   function nextUnreviewed() {
+    if(unsureOnly) {if(!uncertainRemaining.length)return;const index=uncertainRemaining.findIndex(r=>r.id===selectedUncertain);focusUncertain(uncertainRemaining[(index+1)%uncertainRemaining.length]);return;}
     if(!remaining.length) return;
     const index=marks.findIndex(m=>m.id===selectedId);
     const next=marks.slice(index+1).find(m=>m.source==='model' && m.state==='unreviewed') || remaining[0];
@@ -176,7 +198,7 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
     dispatch({type});setNotice(type==='undo'?'Last edit undone.':'Last edit restored.');
   }
   function toggleAdd() {
-    setAdding(v=>!v);setSelectedId(null);setSketch(null);
+    setTool('pan');setAdding(v=>!v);setSelectedId(null);setSketch(null);
   }
   function closeHelp() {setHelp(false);requestAnimationFrame(()=>helpButton.current?.focus());}
 
@@ -191,11 +213,18 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
       const [a,b]=[...pointers.current.values()];
       gesture.current={kind:'pinch',distance:Math.hypot(a.x-b.x,a.y-b.y),view,
         point:pointAt((a.x+b.x)/2,(a.y+b.y)/2)};
-      setSketch(null);return;
+      setSketch(null);setLiveStroke(null);return;
     }
-    if(pointers.current.size>2) {gesture.current={kind:'cancel'};setSketch(null);return;}
+    if(pointers.current.size>2) {gesture.current={kind:'cancel'};setSketch(null);setLiveStroke(null);return;}
     const inside=p.x>=0 && p.y>=0 && p.x<=width && p.y<=height;
-    if(adding && !inside) {gesture.current={kind:'cancel'};return;}
+    if((adding || tool!=='pan') && !inside) {gesture.current={kind:'cancel'};return;}
+    if(tool==='brush' || tool==='eraser') {
+      setSelectedId(null);setSelectedUncertain(null);
+      const stroke={id:`stroke-${crypto.randomUUID()}`,lesion_type:addType,polarity,brush_px:brush,points:[strokePoint(p,frame)],created_at:new Date().toISOString()};
+      gesture.current={kind:tool,stroke,last:stroke.points[0],erased:new Set()};
+      if(tool==='eraser') for(const s of scribbles)if(s.lesion_type===addType && eraserHits(s,stroke.points[0],stroke.points[0],brush/2))gesture.current.erased.add(s.id);
+      setLiveStroke(tool==='brush'?stroke:{erased:[...gesture.current.erased]});return;
+    }
     gesture.current={kind:adding?'add':'pan',start:p,client:{x:e.clientX,y:e.clientY},view,
       markId:e.target.closest('[data-mark-id]')?.dataset.markId,moved:false};
     if(adding) setSketch({start:p,end:p});
@@ -205,6 +234,17 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
     pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});
     const g=gesture.current;
     if(!g || g.kind==='cancel') return;
+    if(g.kind==='brush' || g.kind==='eraser') {
+      const coalesced=e.nativeEvent.getCoalescedEvents?.();
+      const events=coalesced?.length?coalesced:[e];
+      for(const event of events) {
+        const p=pointAt(event.clientX,event.clientY);if(!p)continue;const pt=strokePoint(p,frame);
+        if(g.kind==='brush') {if(g.stroke.points.length<4096 && Math.hypot(pt[0]-g.last[0],pt[1]-g.last[1])>=.5)g.stroke.points.push(pt);}
+        else for(const s of scribbles)if(s.lesion_type===addType && eraserHits(s,g.last,pt,brush/2))g.erased.add(s.id);
+        g.last=pt;
+      }
+      setLiveStroke(g.kind==='brush'?{...g.stroke,points:[...g.stroke.points]}:{erased:[...g.erased]});return;
+    }
     if(g.kind==='pinch') {
       if(pointers.current.size!==2 || !g.point || g.distance<1) return;
       const [a,b]=[...pointers.current.values()];
@@ -238,6 +278,12 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
       setSketch(null);return;
     }
     gesture.current=null;
+    if(g.kind==='brush') {
+      if(scribbles.length>=256)setNotice('Stroke limit reached. Erase a stroke before adding another.');
+      else editDocument(doc=>({...doc,scribbles:[...doc.scribbles,g.stroke]}));
+      setLiveStroke(null);return;
+    }
+    if(g.kind==='eraser') {editDocument(doc=>({...doc,scribbles:doc.scribbles.filter(s=>!g.erased.has(s.id))}));setLiveStroke(null);return;}
     if(g.kind==='add') {
       const end=pointAt(e.clientX,e.clientY) || g.start;
       const mark=addedMark(g.start,end,addType,frame,`added-${++nextId.current}`);
@@ -249,7 +295,7 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
     }
   }
   function cancelPointer(e) {
-    pointers.current.delete(e.pointerId);gesture.current={kind:'cancel'};setSketch(null);
+    pointers.current.delete(e.pointerId);gesture.current={kind:'cancel'};setSketch(null);setLiveStroke(null);
   }
 
   useEffect(()=>{
@@ -266,7 +312,7 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
     const onKey=e=>{
       if(help || e.defaultPrevented || e.altKey) return;
       if(e.key==='Escape') {
-        if(selected) closePopover();setAdding(false);setSketch(null);return;
+        if(selected) closePopover();setAdding(false);setTool('pan');setSketch(null);setLiveStroke(null);gesture.current={kind:'cancel'};return;
       }
       if(e.target.closest?.('textarea,select,input:not([type="checkbox"]):not([type="range"]),[contenteditable="true"]')) return;
       if(e.target!==document.body && !root.current?.contains(e.target)) return;
@@ -287,11 +333,11 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
   });
 
   function download() {
-    const record=exportReview(c.id,c.grade,c.lesions,frame,marks);
+    const record={...exportReview(c.id,c.grade,c.lesions,frame,marks),schema:'retinax-lesion-review-v2',scribbles,uncertaintyReviewed:history.present.uncertaintyReviewed,model_version:uncertainty?.model_version || c.modelVersion || null};
     const url=URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}));
     const link=document.createElement('a');link.href=url;link.download=`retinax-review-${String(c.id).replace(/[^a-zA-Z0-9_-]/g,'')}.json`;
     document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-    setExported(JSON.stringify(marks));setNotice('Review draft exported as JSON. Your case assessment is saved separately below.');
+    setExported(snapshot);setNotice('Review draft exported as JSON. Your case assessment is saved separately below.');
   }
 
   return <section ref={root} className="lr-workspace" aria-labelledby="lr-title">
@@ -299,23 +345,36 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
       <div><p className="lr-eyebrow">CLINICIAN WORKSPACE</p><h2 id="lr-title">Review lesion evidence</h2><p className="lr-muted">Inspect each proposal, then compare the effect of your edits.</p></div>
       <button type="button" ref={helpButton} className="lr-button" onClick={()=>setHelp(true)} aria-haspopup="dialog" aria-keyshortcuts="?">? Shortcuts</button>
     </div>
-    <div className="lr-draft-notice"><strong>Review draft · {hasEdits ? dirty ? 'not exported' : 'exported' : 'no edits yet'}</strong><span>Edits stay in this tab. Export before leaving; save your clinical assessment separately below.</span></div>
+    <div className="lr-draft-notice"><strong>Review draft · {hasEdits ? dirty ? 'not saved or exported' : 'saved or exported' : 'no edits yet'}</strong><span>Edits stay in this tab. Export before leaving; save your clinical assessment separately below.</span></div>
     <div className="lr-grid">
       <div className="lr-image-column">
         <div className="lr-toolbar" role="group" aria-label="Image tools">
           <button type="button" className={`lr-button ${adding?'is-active':''}`} onClick={toggleAdd} aria-pressed={adding} disabled={!canEdit}>+ Add lesion</button>
-          <label className="lr-type-picker">Type to add<select value={addType} onChange={e=>setAddType(e.target.value)} disabled={!canEdit}>{REVIEW_TYPES.map(t=><option key={t.key} value={t.key}>{t.key} · {t.name}</option>)}</select></label>
+          <label className="lr-type-picker">Lesion type<select value={addType} onChange={e=>setAddType(e.target.value)} disabled={!canEdit}>{REVIEW_TYPES.map(t=><option key={t.key} value={t.key}>{t.key} · {t.name}</option>)}</select></label>
           <span className="lr-toolbar-spacer" />
           <button type="button" className="lr-button" onClick={()=>undoRedo('undo')} disabled={!history.past.length} aria-keyshortcuts="Z" aria-label="Undo last lesion edit">↶ Undo</button>
           <button type="button" className="lr-button" onClick={()=>undoRedo('redo')} disabled={!history.future.length} aria-keyshortcuts="Shift+Z" aria-label="Redo last lesion edit">↷ Redo</button>
         </div>
-        <div className={`lr-stage ${adding?'is-adding':''}`} ref={stage}>
+        {capabilities?.enabled && <>
+          <div className="lr-scribble-tools" role="group" aria-label="Scribble tools">
+            <button type="button" className="lr-button" aria-pressed={tool==='pan'} onClick={()=>{setTool('pan');setAdding(false);}}>Pan / select</button>
+            <button type="button" className="lr-button" aria-pressed={tool==='brush'} disabled={!canEdit} onClick={()=>{setTool('brush');setAdding(false);setSelectedId(null);}}>Brush</button>
+            <button type="button" className="lr-button" aria-pressed={tool==='eraser'} disabled={!canEdit} onClick={()=>{setTool('eraser');setAdding(false);setSelectedId(null);}}>Eraser</button>
+            <label className="lr-field">Stroke polarity<select value={polarity} onChange={e=>setPolarity(e.target.value)}><option value="positive">Positive · lesion present</option><option value="negative">Negative · lesion absent</option></select></label>
+            <label className="lr-field">Brush size · {brush} original px<input aria-label="Brush size in original image pixels" type="range" min="1" max="128" value={brush} onChange={e=>setBrush(Number(e.target.value))} /></label>
+          </div>
+          <p className="lr-muted lr-context-note">Strokes use the selected lesion type above. Positive = solid; negative = dashed. Eraser removes whole strokes of that type. {scribbles.length} vector strokes.</p>
+          <div className="lr-toolbar"><button type="button" className="lr-button" disabled={!canEdit || uncertaintyBusy || Boolean(uncertainty)} onClick={loadUncertainty}>{uncertaintyBusy?'Loading uncertainty…':'Load uncertainty'}</button><label className="lr-toggle"><input type="checkbox" checked={showUncertainty} disabled={!uncertainty} onChange={e=>setShowUncertainty(e.target.checked)} />Uncertainty overlay</label></div>
+          {uncertainty && <p className="lr-muted lr-context-note">{!c.modelVersion?'Current model uncertainty · saved prediction version unavailable · ':''}{uncertainty.method} · {uncertainty.calibrated?'calibrated':'uncalibrated'} · {uncertainty.model_version}</p>}
+          {uncertaintyError && <p className="lr-warning" role="alert">{uncertaintyError}</p>}
+        </>}
+        <div className={`lr-stage ${adding || tool!=='pan'?'is-adding':''}`} ref={stage}>
           <svg ref={svg} className="lr-canvas" viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`}
             preserveAspectRatio="xMidYMid meet" role="group" aria-label="Fundus image and interactive lesion overlays"
             onPointerDown={pointerDown} onPointerMove={pointerMove} onPointerUp={pointerUp}
             onPointerCancel={cancelPointer} onLostPointerCapture={e=>{if(pointers.current.has(e.pointerId)) cancelPointer(e);}}
             onDoubleClick={e=>{
-              if(adding || !canEdit) return;
+              if(adding || tool!=='pan' || !canEdit) return;
               const id=e.target.closest('[data-mark-id]')?.dataset.markId;
               const point=pointAt(e.clientX,e.clientY);
               // Pointer capture can retarget the second click to the SVG itself.
@@ -330,6 +389,8 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
             {mode==='regions' && (c.regions || []).map((r,i)=><g key={i} className="lr-attention" aria-hidden="true" pointerEvents="none">
               {r.polygon ? <polygon points={r.polygon.map(p=>p.join(',')).join(' ')} vectorEffect="non-scaling-stroke" /> : <rect x={r.x} y={r.y} width={r.w} height={r.h} vectorEffect="non-scaling-stroke" />}
             </g>)}
+            {showUncertainty && TYPE_KEYS.map(key=>{const data=uncertainty?.per_class?.[key],box=data?.map_box;if(!data?.map_png_b64 || !Array.isArray(box) || box.length!==4 || !box.every(Number.isFinite))return null;return <image key={key} href={`data:image/png;base64,${data.map_png_b64}`} x={box[0]} y={box[1]} width={box[2]-box[0]} height={box[3]-box[1]} opacity={opacity*.28} pointerEvents="none" aria-label={`${key} uncertainty map`} />;})}
+            {showUncertainty && uncertaintyMarks.map(r=><polygon key={r.id} data-uncertainty-id={r.id} points={r.polygon.map(p=>p.join(',')).join(' ')} fill="none" stroke={typeInfo(r.key).color} strokeWidth={r.id===selectedUncertain?4:2} strokeDasharray="3 5" vectorEffect="non-scaling-stroke" pointerEvents="none" opacity={history.present.uncertaintyReviewed.includes(r.id)?.3:1} />)}
             {canEdit && marks.filter(m=>layers[m.key]).map(mark=>{
               const p=centre(mark), b=bounds(mark), info=typeInfo(mark.key), isSelected=selectedId===mark.id;
               const hitRadius=Math.max(22/pixelScale,Math.min(b.width,b.height)/2);
@@ -349,6 +410,7 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
                 {isSelected && <circle className="lr-selected-ring" cx={p.x} cy={p.y} r={Math.max(b.width,b.height)/2+8/pixelScale} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
               </g>;
             })}
+            {[...scribbles.filter(s=>layers[s.lesion_type] && !liveStroke?.erased?.includes(s.id)),...(liveStroke?.points?[liveStroke]:[])].map(s=><g key={s.id} data-scribble-id={s.id} data-polarity={s.polarity} pointerEvents="none"><polyline points={s.points.map(p=>p.join(',')).join(' ')} fill="none" stroke={typeInfo(s.lesion_type).color} strokeWidth={s.brush_px} strokeLinecap="round" strokeLinejoin="round" strokeDasharray={s.polarity==='negative'?`${s.brush_px*1.5} ${s.brush_px}`:undefined} opacity=".8" />{s.points.length===1 && <circle cx={s.points[0][0]} cy={s.points[0][1]} r={s.brush_px/2} fill={typeInfo(s.lesion_type).color} />}<text x={s.points[0][0]} y={s.points[0][1]-s.brush_px} fill={typeInfo(s.lesion_type).color} fontSize={12/pixelScale}>{s.polarity==='positive'?'+':'−'} {s.lesion_type}</text></g>)}
             {sketch && <rect className="lr-sketch" x={Math.min(sketch.start.x,sketch.end.x)} y={Math.min(sketch.start.y,sketch.end.y)} width={Math.abs(sketch.start.x-sketch.end.x)} height={Math.abs(sketch.start.y-sketch.end.y)} vectorEffect="non-scaling-stroke" pointerEvents="none" />}
           </svg>
           {!image.url && <div className="lr-image-message" role="status">{image.error?'Photograph unavailable. Reload this case to try again.':'Loading photograph…'}</div>}
@@ -391,12 +453,14 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
           <p className="lr-muted">Research proxy, not a clinical grade. Unreviewed proposals are included. {after.incomplete?'“At least” reflects unassessed classes; an absence is never inferred.':''} Severe criteria and other findings are incompletely represented.</p>
           {after.unlocalized.length>0 && <p className="lr-warning">{after.unlocalized.join(', ')} counts do not match drawable polygons. Numeric preview withheld.</p>}
           <ol className="lr-trace" aria-label="Before and after rule trace diff">{traceDiff(before.trace,after.trace).map((line,i)=><li key={i} className={`is-${line.kind}`}><span>{line.kind==='removed'?'− Before':line.kind==='added'?'+ After':'= Same'}</span>{line.kind==='removed'?<del>{line.text}</del>:line.text}</li>)}</ol>
-          <details className="lr-rule-details"><summary>How this preview is calculated</summary><p>The first matching rule wins: NV ≥1 → 4; IRMA ≥2 or HE ≥21 in each image quadrant → 3; HE / EX / SE / IRMA ≥1 → 2; MA ≥1 → 1; otherwise → 0. These untuned research thresholds do not implement full ICDR criteria. The browser counts included polygons; it does not rerun the CNN or detector.</p></details>
+          <details className="lr-rule-details"><summary>How this preview is calculated</summary><p>The first matching rule wins: NV ≥1 → 4; IRMA ≥2 or HE ≥21 in each image quadrant → 3; HE / EX / SE / IRMA ≥1 → 2; MA ≥1 → 1; otherwise → 0. These untuned research thresholds do not implement full ICDR criteria. The browser counts included polygons; scribbles are sparse feedback and do not change this proxy. It does not rerun the CNN or detector.</p></details>
         </div>
         {onRedraw && <div className="lr-redraw"><button type="button" className="lr-button" onClick={onRedraw} disabled={redrawing || hasEdits}>{redrawing?'Redrawing…':'Redraw attention map'}</button><span className="lr-muted">{hasEdits?'Reset the draft before requesting new model evidence.':'Recomputes the attention map; the saved model grade stays the same.'}</span>{redrawError && <p className="err">{redrawError}</p>}</div>}
       </div>
       <aside className="lr-review-column" aria-labelledby="lr-list-title">
-        <div className="lr-list-header"><div className="lr-heading"><h3 id="lr-list-title">Lesion review</h3><span className="lr-count">{total} visible proposals</span></div><p role="status" className="lr-progress-label">{reviewed} of {total} visible proposals reviewed{total && reviewed===total && !after.unlocalized.length?' · Complete':''}{after.unlocalized.length?' · Boundaries missing':''}</p><progress max={total || 1} value={reviewed} aria-label="Lesion review progress" /><button type="button" className="lr-button lr-primary" onClick={nextUnreviewed} disabled={!remaining.length || !canEdit} aria-keyshortcuts="N">Next unreviewed <kbd>N</kbd></button></div>
+        {uncertainty && <section className="lr-uncertainty-queue" aria-label="Uncertainty review queue"><h3>Review where the AI is unsure</h3><label className="lr-toggle"><input type="checkbox" checked={unsureOnly} onChange={e=>setUnsureOnly(e.target.checked)} />Use uncertainty queue with Next unreviewed</label><p>{uncertainRemaining.length} regions remaining</p><ol>{uncertaintyMarks.map(r=><li key={r.id}><button type="button" className="lr-button" aria-pressed={selectedUncertain===r.id} onClick={()=>focusUncertain(r)}>{r.key} · {r.kind.replaceAll('_',' ')}{history.present.uncertaintyReviewed.includes(r.id)?' · reviewed':''}</button></li>)}</ol>{selectedUncertain && <button type="button" className="lr-button" disabled={history.present.uncertaintyReviewed.includes(selectedUncertain)} onClick={()=>editDocument(doc=>({...doc,uncertaintyReviewed:[...doc.uncertaintyReviewed,selectedUncertain]}))}>Mark uncertain region reviewed</button>}</section>}
+
+        <div className="lr-list-header"><div className="lr-heading"><h3 id="lr-list-title">Lesion review</h3><span className="lr-count">{total} visible proposals</span></div><p role="status" className="lr-progress-label">{reviewed} of {total} visible proposals reviewed{total && reviewed===total && !after.unlocalized.length?' · Complete':''}{after.unlocalized.length?' · Boundaries missing':''}</p><progress max={total || 1} value={reviewed} aria-label="Lesion review progress" /><button type="button" className="lr-button lr-primary" onClick={nextUnreviewed} disabled={!canEdit || (unsureOnly?!uncertainRemaining.length:!remaining.length)} aria-keyshortcuts="N">Next unreviewed <kbd>N</kbd></button></div>
         <div className="lr-lesion-list">
           {classes.map(source=>{
             const info=typeInfo(source.key), group=marks.filter(m=>m.key===source.key);
@@ -413,10 +477,11 @@ export default function LesionReview({caseData: c, onDirtyChange, onRedraw, redr
             </section>;
           })}
         </div>
-        <div className="lr-export"><button type="button" className="lr-button lr-primary" onClick={download} disabled={!hasEdits}>Export review draft</button><button type="button" className="lr-button" onClick={()=>{edit(()=>baseline);setSelectedId(null);setAdding(false);}} disabled={!hasEdits}>Reset review</button><p className="lr-muted">JSON includes geometry, decisions, notes and the rule trace. No image is included.</p></div>
+        <div className="lr-export"><button type="button" className="lr-button lr-primary" onClick={download} disabled={!hasEdits}>Export review draft</button><button type="button" className="lr-button" onClick={()=>{editDocument(()=>reviewDocument(baseline));setSelectedId(null);setSelectedUncertain(null);setAdding(false);setTool('pan');}} disabled={!hasEdits}>Reset review</button><p className="lr-muted">JSON includes geometry, decisions, notes and the rule trace. No image is included.</p></div>
       </aside>
     </div>
     <p className="lr-live-notice" role="status" aria-live="polite">{notice}</p>
+    <ContestPanel caseId={c.id} document={history.present} modelVersion={uncertainty?.model_version || c.modelVersion} capabilities={capabilities} onSubmitted={doc=>{setExported(JSON.stringify(doc));setNotice('Feedback queued for validation. Your clinical assessment is saved separately.');}} />
     <Help open={help} onClose={closeHelp} />
   </section>;
 }
