@@ -60,7 +60,8 @@ export function reviewHistory(state, action) {
   if (action.type !== 'edit') return state;
   const next = action.update(state.present);
   if (JSON.stringify(next) === JSON.stringify(state.present)) return state;
-  return {past: [...state.past, state.present], present: next, future: []};
+  const coalesce = action.group && action.group === state.lastGroup;
+  return {past: coalesce ? state.past : [...state.past, state.present], present: next, future: [], lastGroup: action.group};
 }
 
 export function addedMark(start, end, key, size, id) {
