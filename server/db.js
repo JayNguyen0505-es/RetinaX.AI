@@ -167,6 +167,7 @@ ensureColumn("predictions", "SuppressionReason", "TEXT");
 // The six lesion classes as one JSON block. NULL means the lesion models did
 // not run for this case, which is a different fact from "found nothing".
 ensureColumn("predictions", "Lesions", "TEXT");
+ensureColumn("predictions", "LesionModelVersion", "TEXT");
 ensureColumn("doctors", "EmailVerified", "INTEGER NOT NULL DEFAULT 1");
 // Bumped whenever every existing session for this doctor must stop working -
 // today that means a password reset. The number is carried inside each token,

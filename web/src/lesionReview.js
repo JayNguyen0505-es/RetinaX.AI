@@ -66,7 +66,7 @@ export function reviewHistory(state, action) {
 
 export function addedMark(start, end, key, size, id) {
   if (!validFrame(size) || !TYPE_KEYS.includes(key)) return null;
-  const clamp = ([x,y]) => [Math.max(0, Math.min(size.width, x)), Math.max(0, Math.min(size.height, y))];
+  const clamp = ([x,y]) => [Math.max(0, Math.min(size.width-.001, x)), Math.max(0, Math.min(size.height-.001, y))];
   const [x1,y1] = clamp([start.x,start.y]), [x2,y2] = clamp([end.x,end.y]);
   const distance = Math.hypot(x2-x1,y2-y1);
   const radius = Math.max(2, Math.min(size.width, size.height) * .009);

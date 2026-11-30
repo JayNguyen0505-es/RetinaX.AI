@@ -112,7 +112,7 @@ export async function seedDemo({ force = false, doctorId = null } = {}) {
 
     try {
       const { grade, camPath, ccemPath, regions, imageWidth, imageHeight,
-              suppressionReason, lesions, source } = await gradeOrFallback(dest, file);
+              suppressionReason, lesions, modelVersion, source } = await gradeOrFallback(dest, file);
       if (source === "precomputed") usedFallback++;
       db.prepare(
         // The region columns belong here too. A seeded case that carries a
@@ -125,11 +125,11 @@ export async function seedDemo({ force = false, doctorId = null } = {}) {
         // fallback, or a build without the lesion wiring.
         `INSERT INTO predictions (PredictionID, CaseID, Grade, HeatmapCamPath, HeatmapCcemPath,
                                   Regions, ImageWidth, ImageHeight, SuppressionReason,
-                                  Lesions, CreatedAt)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+                                  Lesions, LesionModelVersion, CreatedAt)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`
       ).run(randomUUID(), id, grade, camPath, ccemPath,
             JSON.stringify(regions ?? []), imageWidth ?? null, imageHeight ?? null,
-            suppressionReason ?? null, lesions ? JSON.stringify(lesions) : null, created);
+            suppressionReason ?? null, lesions ? JSON.stringify(lesions) : null, modelVersion ?? null, created);
       db.prepare("UPDATE cases SET Status='GRADED' WHERE CaseID=?").run(id);
 
       // Leave the two newest awaiting review so there is something to demo,

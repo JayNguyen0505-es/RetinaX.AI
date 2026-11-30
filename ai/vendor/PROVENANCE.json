@@ -1,0 +1,116 @@
+{
+  "snapshot_utc": "2026-11-28T17:53:51.200183+00:00",
+  "readiness": {
+    "SCRIB_feedback": true,
+    "CHAT_vlm": true
+  },
+  "contract_sha256": "6f5080e781883473c2492b4c051c7fd585250fec6366c4aabfd08b597d7015c7",
+  "files": [
+    {
+      "source": "SCRIB_feedback/__init__.py",
+      "destination": "ai/vendor/scrib/__init__.py",
+      "source_sha256": "729cd43d258b2b096138c36cab73fa519a62c8f144858bac1a7ef03125a17df4",
+      "vendored_sha256": "729cd43d258b2b096138c36cab73fa519a62c8f144858bac1a7ef03125a17df4",
+      "patches": []
+    },
+    {
+      "source": "SCRIB_feedback/core.py",
+      "destination": "ai/vendor/scrib/core.py",
+      "source_sha256": "f8456032f2c6cd6ecda2716996937e336243243aa8c6d0ce6eb38d2b208bea3d",
+      "vendored_sha256": "f8456032f2c6cd6ecda2716996937e336243243aa8c6d0ce6eb38d2b208bea3d",
+      "patches": []
+    },
+    {
+      "source": "SCRIB_feedback/learning.py",
+      "destination": "ai/vendor/scrib/learning.py",
+      "source_sha256": "e8457d559afea655dbe3e0a9ebad9ceb5bf0ac06f280a17b7e11560071db7d6d",
+      "vendored_sha256": "e8457d559afea655dbe3e0a9ebad9ceb5bf0ac06f280a17b7e11560071db7d6d",
+      "patches": []
+    },
+    {
+      "source": "SCRIB_feedback/contest_service/__init__.py",
+      "destination": "ai/vendor/scrib/contest_service/__init__.py",
+      "source_sha256": "c3f2f80014700789a641494eec13dcaa65cb2833bdb584b92a213045ba3b2d5b",
+      "vendored_sha256": "c3f2f80014700789a641494eec13dcaa65cb2833bdb584b92a213045ba3b2d5b",
+      "patches": []
+    },
+    {
+      "source": "SCRIB_feedback/contest_service/service.py",
+      "destination": "ai/vendor/scrib/contest_service/service.py",
+      "source_sha256": "2c337ed0701533bc52c8ca85a280c9997df4eae573357a6e36819ea9ed4a9450",
+      "vendored_sha256": "ab81b0d259593377a29b6f20d2ebdc18bd101a570ebd38aeb3a80ad82b8aa4d6",
+      "patches": [
+        "Portable default and explicitly configured deployment state directory"
+      ]
+    },
+    {
+      "source": "SCRIB_feedback/contest_service/cached_backend.py",
+      "destination": "ai/vendor/scrib/contest_service/cached_backend.py",
+      "source_sha256": "5a33ac6c4cc460cf3c1240313efce3a88517d3bcfd9be1e87d368235e87bb57a",
+      "vendored_sha256": "e7f85eed0720bb448ab6e6fa1822a43141a92cf1bae2896eb85e260d8176c4fa",
+      "patches": [
+        "Explicit injected cache loader, source-only rows and evaluators; no experimental manifests or external-test training"
+      ]
+    },
+    {
+      "source": "CHAT_vlm/explain_service/__init__.py",
+      "destination": "ai/vendor/explain_service/__init__.py",
+      "source_sha256": "4840374a452ae5b5b6f82fb3da54a9d0582ca9c335ad2b58e9584e0e4dda5d2b",
+      "vendored_sha256": "4840374a452ae5b5b6f82fb3da54a9d0582ca9c335ad2b58e9584e0e4dda5d2b",
+      "patches": []
+    },
+    {
+      "source": "CHAT_vlm/explain_service/app.py",
+      "destination": "ai/vendor/explain_service/app.py",
+      "source_sha256": "05fbf39e5d53aeba2a811541fef07bf7ce8577ad7e20752d190ce7c61cbe86ae",
+      "vendored_sha256": "05fbf39e5d53aeba2a811541fef07bf7ce8577ad7e20752d190ce7c61cbe86ae",
+      "patches": []
+    },
+    {
+      "source": "CHAT_vlm/explain_service/backends.py",
+      "destination": "ai/vendor/explain_service/backends.py",
+      "source_sha256": "e77eb34c9a859c5dd371eb50a8a5af8b9c0a960603b47b39a824813445608254",
+      "vendored_sha256": "e77eb34c9a859c5dd371eb50a8a5af8b9c0a960603b47b39a824813445608254",
+      "patches": []
+    },
+    {
+      "source": "CHAT_vlm/explain_service/core.py",
+      "destination": "ai/vendor/explain_service/core.py",
+      "source_sha256": "90e459016908c2130943de4c726cdb51018acf5222127026dd5b0bacd6048f13",
+      "vendored_sha256": "90e459016908c2130943de4c726cdb51018acf5222127026dd5b0bacd6048f13",
+      "patches": []
+    },
+    {
+      "source": "CHAT_vlm/explain_service/schema.py",
+      "destination": "ai/vendor/explain_service/schema.py",
+      "source_sha256": "6946891359ef92ccf7abb4f3e4ebb4b83a3623d6ec9b0ffb79cb4c3039b0c969",
+      "vendored_sha256": "6946891359ef92ccf7abb4f3e4ebb4b83a3623d6ec9b0ffb79cb4c3039b0c969",
+      "patches": []
+    },
+    {
+      "source": "CHAT_vlm/explain_service/evidence.py",
+      "destination": "ai/vendor/explain_service/evidence.py",
+      "source_sha256": "1ddcda2bc29d383b136c81593dab21b1f72265c223fb8802cbbc8bae82189cf0",
+      "vendored_sha256": "1ddcda2bc29d383b136c81593dab21b1f72265c223fb8802cbbc8bae82189cf0",
+      "patches": []
+    },
+    {
+      "source": "SCRIB_feedback/tests/test_service.py",
+      "destination": "ai/tests/test_vendored_scrib.py",
+      "source_sha256": "72b4974b1cd773bed931d478fc4c18a8ed8226138bbda6d9a29956250b537599",
+      "vendored_sha256": "f764ae1fc280fcaf0a69cc30bc3c3c6b407e4695c474fa36a0be81e540edc6d2",
+      "patches": [
+        "Vendored imports and workspace-owned temporary directory"
+      ]
+    },
+    {
+      "source": "CHAT_vlm/tests/test_service.py",
+      "destination": "ai/tests/test_vendored_explain.py",
+      "source_sha256": "6361fb514c9f2667fc720586125647ba5a7ed97055b6514f83f194f76f215d2d",
+      "vendored_sha256": "317144d9e367a6162f622536fe57749b9f8e35a2231eab4f4489f00726699803",
+      "patches": [
+        "Vendored imports and mock target"
+      ]
+    }
+  ]
+}

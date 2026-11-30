@@ -260,3 +260,10 @@ What this license does **not** cover:
 - **Model weights** are not distributed and not licensed. The lesion models are derived from FGADR under a data-use agreement and must never be published.
 - **Datasets and demo images** remain under the terms of their original providers (APTOS 2019, EyePACS, Messidor-2, MAPLES-DR, FGADR).
 - **Clinical use.** The license grants no right to use this software on patients. RetinaX.ai is provided as is, without warranty, under Sections 7 and 8 of the license. See the clinical disclaimer in [NOTICE](NOTICE).
+
+## Optional contest review extension
+
+Scribbles, uncertainty review, guarded feedback and local image-grounded
+explanations are available behind disabled-by-default service flags. See
+[the contest-v2 runbook](docs/CONTEST_V2.md) for configuration, API contracts,
+checks and the production trainer/activation prerequisites.

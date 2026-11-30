@@ -88,3 +88,7 @@ docs/TECHNIQUES.md
 docs/OPTIMIZATION-BASELINE.md
 TRACEABILITY.md
 COMMITS.md
+
+# Optional contest registry and candidate artifacts remain local.
+ai/contest-state/
+.pytest_cache/
