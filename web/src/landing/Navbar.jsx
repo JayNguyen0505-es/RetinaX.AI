@@ -1,63 +1,114 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Eye } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { Eye, Menu, X } from "lucide-react";
 import { api } from "../api.js";
 
-export default function Navbar({ onSignOut }) {
-  const [scrolled, setScrolled] = useState(false);
-  const [me, setMe] = useState(undefined); // undefined = still checking, null = not signed in
+const sections = [
+  ["how-it-works", "How it works"],
+  ["features", "Features"],
+  ["research", "Research"],
+];
 
-  useEffect(() => {
-    api.me().then(setMe).catch(() => setMe(null));
-  }, []);
-
-  useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 8);
-    };
-    window.addEventListener("scroll", onScroll);
-  }, []);
-
-
+export default function Navbar({ me, onSignOut }) {
+  const location = useLocation();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState("");
+  const toggle = useRef(null);
+  useLayoutEffect(() => {
+    setOpen(false);
+    if (location.pathname !== "/") return;
+    const elements = sections.map(([id]) => document.getElementById(id));
+    function track() {
+      setActive(
+        elements.find((el) => {
+          const r = el.getBoundingClientRect();
+          return r.top <= 120 && r.bottom > 120;
+        })?.id,
+      );
+    }
+    const target = document.getElementById(location.hash.slice(1));
+    if (target)
+      target.scrollIntoView({
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      });
+    else window.scrollTo(0, 0);
+    track();
+    window.addEventListener("scroll", track);
+    return () => window.removeEventListener("scroll", track);
+  }, [location]);
   async function signOut() {
     await api.logout();
-    setMe(null);
-    // update `me` to null in App
     onSignOut(null);
+    setOpen(false);
   }
-
   return (
-    <header className={`navbar ${scrolled ? "navbar-scrolled" : "navbar-transparent"}`}>
-      <div className="container navbar-inner">
-        <Link to="/" className="brand" aria-label="RetinX.ai home">
-          <span className="brand-mark" aria-hidden="true">
-            <Eye size={20} />
-          </span>
-          <span className="brand-text">
-            RetinaX<span className="brand-dot">.</span>ai
-          </span>
+    <header
+      className="rx-nav"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          setOpen(false);
+          toggle.current.focus();
+        }
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
+      <div className="container">
+        <Link className="rx-brand" to="/" aria-label="RetinaX.ai home">
+          <Eye />
+          RetinaX.ai
         </Link>
-
-        <nav className="nav-links" aria-label="Main navigation">
-          {me && (
-            <Link to="/cases">
-              <button className="btn btn-primary btn-sm nav-cta">
-                My cases
-              </button>
+        <button
+          ref={toggle}
+          className="rx-menu"
+          aria-label="Menu"
+          aria-controls="public-links"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? <X /> : <Menu />}
+        </button>
+        <nav
+          id="public-links"
+          aria-label="Main navigation"
+          className={open ? "is-open" : ""}
+        >
+          {sections.map(([id, label]) => (
+            <Link
+              key={id}
+              to={"/#" + id}
+              aria-current={active === id ? "location" : undefined}
+            >
+              {label}
             </Link>
-          )}
-          {me ? (
-            <button className="btn btn-primary btn-sm nav-cta" onClick={signOut}>
+          ))}
+          <Link
+            to="/guide"
+            aria-current={
+              location.pathname.startsWith("/guide") ? "page" : undefined
+            }
+          >
+            Guide
+          </Link>
+          {me && (
+            <button className="rx-signout-menu" onClick={signOut}>
               Sign out
             </button>
-          ) : (
-            <Link to="/login">
-              <button className="btn btn-primary btn-sm nav-cta">
-                Sign in
-              </button>
-            </Link>
           )}
         </nav>
+        <div className="rx-session">
+          {me && (
+            <button className="rx-signout" onClick={signOut}>
+              Sign out
+            </button>
+          )}
+          <Link className="rx-account" to={me ? "/cases" : "/login"}>
+            {me ? "My cases" : "Sign in"}
+          </Link>
+        </div>
       </div>
     </header>
   );

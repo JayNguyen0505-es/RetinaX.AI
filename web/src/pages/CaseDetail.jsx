@@ -35,7 +35,6 @@ function CaseDetailInner({onDirtyChange}) {
   const [formError, setFormError] = useState(null);
   const [regrading, setRegrading] = useState(false);
   const [amending, setAmending] = useState(false);
-  const [explaining, setExplaining] = useState(false);
   // Inline rename of the patient code: null = showing the text, string = typing.
   const [renaming, setRenaming] = useState(null);
   const [renameBusy, setRenameBusy] = useState(false);
@@ -48,7 +47,6 @@ function CaseDetailInner({onDirtyChange}) {
   const [confirmText, setConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
-  const [explainError, setExplainError] = useState(null);
 
   const resultQueue = location.state?.resultQueue ?? null;
   const resultStep = location.state?.resultStep ?? 0;
@@ -157,19 +155,6 @@ function CaseDetailInner({onDirtyChange}) {
     }
   }
 
-  async function redraw() {
-    setExplaining("cam");
-    setExplainError(null);
-    try {
-      const updated = await api.explain(id, { ccem: false });
-      setCase(updated);
-    } catch (err) {
-      setExplainError(err.message);
-    } finally {
-      setExplaining(false);
-    }
-  }
-
   async function regrade() {
     setRegrading(true);
     setFormError(null);
@@ -212,7 +197,6 @@ function CaseDetailInner({onDirtyChange}) {
   if (error) return <div className="page"><div className="err">{error}</div></div>;
   if (!c) return <div className="page muted">Loading…</div>;
 
-  const available = c.overlays || [];
 
   const reviewed = c.status === "REVIEWED";
   const graded = c.status === "GRADED";
@@ -220,11 +204,11 @@ function CaseDetailInner({onDirtyChange}) {
   const failed = c.status === "FAILED";
   const canSave = agreement === "AGREE" || (agreement === "DISAGREE" && corrected != null && reason.trim());
 
-  // Right column, top: the model's grade.
+  // The saved grade stays independent of edits to lesion marks.
   const modelResult = (
     <>
           <div className="card stack" style={{ padding: 16, gap: 14 }}>
-            <div className="label">Model result</div>
+            <div className="label">Model grade · ICDR</div>
             {c.grade == null ? (
               <div className="muted">
                 {processing ? "The model is grading this image…"
@@ -233,19 +217,21 @@ function CaseDetailInner({onDirtyChange}) {
               </div>
             ) : (
               <div className="row" style={{ gap: 14 }}>
-                <div className="grade-badge"
+                <div className="grade-badge lr-model-grade"
                      style={{ color: gradeVar(c.grade), borderColor: gradeVar(c.grade),
                               background: "color-mix(in srgb, " + gradeVar(c.grade) + " 12%, transparent)" }}>
                   {c.grade}
                 </div>
-                <div style={{ fontSize: 16, fontWeight: 600 }}>{GRADES[c.grade]}</div>
+                <div className="grade-scale"><strong>{GRADES[c.grade]}</strong>
+                  <div>{GRADES.map((name,i)=><span key={name} aria-current={i===c.grade} style={{'--grade':gradeVar(i)}}>{i}</span>)}</div>
+                </div>
               </div>
             )}
           </div>
     </>
   );
 
-  // Right column, bottom: the doctor's own assessment.
+  // Below the findings: the doctor's own assessment.
   const assessmentCard = processing ? (
             <div className="card stack" style={{ padding: 16, gap: 8 }}>
               <div className="label">Your assessment</div>
@@ -258,7 +244,7 @@ function CaseDetailInner({onDirtyChange}) {
           ) : failed ? (
             <div className="card stack" style={{ padding: 16, gap: 10 }}>
               <div className="label">Your assessment</div>
-              <div style={{ fontWeight: 600, color: "var(--g4)" }}>Grading failed</div>
+              <div style={{ fontWeight: 600, color: "var(--danger)" }}>Grading failed</div>
               <div className="muted" style={{ fontSize: 13.5, lineHeight: 1.55 }}>
                 The grading service did not answer, so this image has no model
                 grade. There is nothing to agree or disagree with yet — the
@@ -316,9 +302,9 @@ function CaseDetailInner({onDirtyChange}) {
               <div className="label">Your assessment</div>
 
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                {[["AGREE", "Agree", "--g0"], ["DISAGREE", "Disagree", "--g2"]].map(([v, label, tone]) => (
+                {[["AGREE", "Agree"], ["DISAGREE", "Disagree"]].map(([v, label]) => (
                   <button
-                    key={v}
+                    key={v} aria-pressed={agreement===v}
                     type="button"
                     className="btn btn-ghost"
                     onClick={() => {
@@ -329,10 +315,10 @@ function CaseDetailInner({onDirtyChange}) {
                       }
                     }}
                     style={{
-                      height: 58,
+                      height: 44,
                       borderWidth: agreement === v ? 2 : 1,
-                      borderColor: agreement === v ? `var(${tone})` : "var(--line-strong)",
-                      background: agreement === v ? `color-mix(in srgb, var(${tone}) 12%, transparent)` : "transparent",
+                      borderColor: agreement === v ? "var(--accent)" : "var(--line-strong)",
+                      background: agreement === v ? "var(--accent-soft)" : "transparent",
                       fontWeight: agreement === v ? 600 : 500,
                     }}
                   >
@@ -350,7 +336,7 @@ function CaseDetailInner({onDirtyChange}) {
                     className="input"
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
-                    placeholder="Add an observation about the prediction or highlighted regions…"
+                    placeholder="Add an observation about the prediction or lesion marks…"
                   />
                 </div>
               )}
@@ -386,7 +372,7 @@ function CaseDetailInner({onDirtyChange}) {
 
               {formError && <div className="err">{formError}</div>}
 
-              <div className="row" style={{ gap: 10 }}>
+              <div className="row save-action" style={{ gap: 10 }}>
                 <button className="btn grow" disabled={!canSave || saving} onClick={save}>
                   {saving ? "Saving…" : amending ? "Save amendment" : "Save assessment"}
                 </button>
@@ -474,7 +460,7 @@ function CaseDetailInner({onDirtyChange}) {
           )}
           <span className="next-eye-link"><NextEyeButton dirty={dirty} /></span>
           <span className={graded ? "pill pill-live" : "pill"}
-                style={failed ? { color: "var(--g4)", borderColor: "var(--g4)" } : undefined}>
+                style={failed ? { color: "var(--danger)", borderColor: "var(--danger)" } : undefined}>
             {reviewed ? "Reviewed"
               : graded ? "Awaiting your review"
               : processing ? "Grading…"
@@ -485,9 +471,7 @@ function CaseDetailInner({onDirtyChange}) {
 
       <LesionReview key={JSON.stringify([c.id, c.lesions, c.imageSize])}
                     caseData={c} onDirtyChange={setReviewDirty}
-                    sideTop={modelResult} sideBottom={assessmentCard}
-                    onRedraw={c.grade != null ? redraw : null}
-                    redrawing={explaining} redrawError={explainError} />
+                    sideTop={modelResult} sideBottom={assessmentCard} />
 
       {/* Delete lives at the very bottom, away from the review controls. */}
       <div className="stack" style={{ alignItems: "center", gap: 16 }}>
@@ -503,7 +487,7 @@ function CaseDetailInner({onDirtyChange}) {
               <div className="modal stack" style={{ gap: 12 }}>
                 <h3 id="del-title" className="modal-title">Delete this case?</h3>
                 <div style={{ fontSize: 13.5, lineHeight: 1.55 }}>
-                  The photograph{available.length ? ", its explanation maps" : ""} and the
+                  The photograph and the
                   model's grade go with it. This cannot be undone.
                 </div>
 

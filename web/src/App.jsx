@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { Routes, Route, Navigate, Link, useNavigate, useLocation } from "react-router-dom";
 import { Eye } from "lucide-react";
 import { api } from "./api.js";
+import Guide from "./guide/Guide.jsx";
 import Landing from "./landing/Landing.jsx";
 import Login from "./pages/Login.jsx";
 import Cases from "./pages/Cases.jsx";
 import NewCase from "./pages/NewCase.jsx";
 import CaseDetail from "./pages/CaseDetail.jsx";
 import ChatbotPopup from "./ChatbotPopup.jsx";
-import ModelStatus from "./ModelStatus.jsx";
 
 export default function App() {
     const [me, setMe] = useState(undefined); // undefined = still checking
@@ -42,6 +42,10 @@ export default function App() {
         };
     }, []);
 
+    if (location.pathname === "/guide" || location.pathname === "/guide/") {
+        return <Guide me={me} onSignOut={setMe} />;
+    }
+
     // The landing page is public and renders immediately. Waiting on the session
     // check would show a spinner to a visitor who is not signing in at all.
     // If the session check later confirms they are already signed in (e.g. they
@@ -49,7 +53,7 @@ export default function App() {
     if (location.pathname === "/") {
         return (
             <>
-                <Landing onSignOut={setMe} />
+                <Landing me={me} onSignOut={setMe} />
                 {me && <ChatbotPopup />}
             </>
         );
@@ -119,7 +123,9 @@ export default function App() {
                     </span>
                 </Link>
                 <div className="row" style={{ gap: 14 }}>
-                    <ModelStatus />
+                    <Link className="guide-link" to="/guide" onClick={e=>{
+                        if ((newCaseDirty || caseDirty) && !window.confirm("You have unsaved changes. Leaving this page will discard them. Continue?")) e.preventDefault();
+                    }}>Guide</Link>
                     <span style={{ fontSize: 13.5 }}>{me.fullName}</span>
                     <button className="btn btn-ghost" style={{ height: 36, padding: "0 12px", fontSize: 13 }} onClick={signOut}>
                         Sign out

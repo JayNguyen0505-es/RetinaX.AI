@@ -141,13 +141,13 @@ export default function Login({ onSignedIn }) {
 
   return (
     <div className="stack" style={{ minHeight: "100vh", alignItems: "center", justifyContent: "center", padding: 22 }}>
-      <div className="stack" style={{ width: 400, gap: 22 }}>
+      <div className="stack" style={{ width: "100%", maxWidth: 400, gap: 20 }}>
         <Link to="/" className="linkish" style={{ alignSelf: "flex-start", fontSize: 13 }}>
           ← Back to RetinaX.ai
         </Link>
 
         <div className="stack" style={{ gap: 4 }}>
-          <div style={{ fontSize: 26, fontWeight: 600, letterSpacing: "-0.5px" }}>
+          <div style={{ fontSize: 24, fontWeight: 600, letterSpacing: "-0.5px" }}>
             RetinaX<span style={{ color: "var(--accent)" }}>.ai</span>
           </div>
           <div className="muted" style={{ fontSize: 13.5 }}>Diabetic retinopathy screening</div>
@@ -164,7 +164,7 @@ export default function Login({ onSignedIn }) {
             </div>
 
         {view === "signup" && (
-          <form className="stack" style={{ padding: 26, gap: 16 }} onSubmit={submitSignup}>
+          <form className="stack" style={{ padding: 24, gap: 16 }} onSubmit={submitSignup}>
             <div className="stack" style={{ gap: 6 }}>
               <label className="label" htmlFor="name">Full name</label>
               <input id="name" className="input" value={fullName} placeholder="Dr. Nguyen Van A"
@@ -196,7 +196,7 @@ export default function Login({ onSignedIn }) {
         )}
 
         {view === "login" && (
-          <form className="stack" style={{ padding: 26, gap: 16 }} onSubmit={submitLogin}>
+          <form className="stack" style={{ padding: 24, gap: 16 }} onSubmit={submitLogin}>
             <div className="stack" style={{ gap: 6 }}>
               <label className="label" htmlFor="email">Email</label>
               <input id="email" className="input" type="email" value={email}
@@ -239,7 +239,7 @@ export default function Login({ onSignedIn }) {
         )}
 
         {view === "forgot" && (
-          <form className="card stack" style={{ padding: 26, gap: 16 }} onSubmit={submitForgot}>
+          <form className="card stack" style={{ padding: 24, gap: 16 }} onSubmit={submitForgot}>
             <div className="stack" style={{ gap: 5 }}>
               <div style={{ fontSize: 16, fontWeight: 600 }}>Reset your password</div>
               <div className="muted" style={{ fontSize: 13 }}>
@@ -266,7 +266,7 @@ export default function Login({ onSignedIn }) {
         )}
 
         {view === "loginVerify" && (
-          <div className="card stack" style={{ padding: 26, gap: 16 }}>
+          <div className="card stack" style={{ padding: 24, gap: 16 }}>
             <div className="stack" style={{ gap: 5 }}>
               <div style={{ fontSize: 16, fontWeight: 600 }}>Approve this sign-in</div>
               {/* Opened from the emailed link, often in a different browser, so
@@ -287,7 +287,7 @@ export default function Login({ onSignedIn }) {
         )}
 
         {view === "emailVerify" && (
-          <div className="card stack" style={{ padding: 26, gap: 16 }}>
+          <div className="card stack" style={{ padding: 24, gap: 16 }}>
             <div className="stack" style={{ gap: 5 }}>
               <div style={{ fontSize: 16, fontWeight: 600 }}>Confirm your address</div>
               <div className="muted" style={{ fontSize: 13 }}>
@@ -303,7 +303,7 @@ export default function Login({ onSignedIn }) {
         )}
 
         {view === "reset" && (
-          <form className="card stack" style={{ padding: 26, gap: 16 }} onSubmit={submitReset}>
+          <form className="card stack" style={{ padding: 24, gap: 16 }} onSubmit={submitReset}>
             <div className="stack" style={{ gap: 5 }}>
               <div style={{ fontSize: 16, fontWeight: 600 }}>Choose a new password</div>
               <div className="muted" style={{ fontSize: 13 }}>At least 8 characters.</div>

@@ -1,27 +1,12 @@
 import { Link } from "react-router-dom";
-
+import { ArrowRight } from "lucide-react";
 export default function FinalCTA() {
   return (
-    <section className="section">
-      <div className="container">
-        <div className="cta">
-          <h2 className="h2 cta-title">
-            Bring explainable AI into retinal screening.
-          </h2>
-          <p>
-            Explore the RetinaX.ai prototype and see how transparent AI
-            assessments fit into a clinician's screening workflow.
-          </p>
-          <div className="cta-actions">
-            <Link to="/login" className="btn btn-accent btn-lg">Sign in</Link>
-            <button type="button" className="btn btn-ghost btn-lg"
-              onClick={() => document.getElementById("how-it-works")
-                                     ?.scrollIntoView({ behavior: "smooth" })}>
-              Explore How It Works
-            </button>
-          </div>
-        </div>
-      </div>
+    <section className="container rx-cta">
+      <h2>Review a sample case</h2>
+      <Link className="rx-primary" to="/guide#reading">
+        Open the guide <ArrowRight size={18} />
+      </Link>
     </section>
   );
 }

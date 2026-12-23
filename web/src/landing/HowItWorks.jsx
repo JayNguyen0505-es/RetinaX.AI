@@ -1,12 +1,24 @@
 import { ClipboardCheck, Eye, Upload } from "lucide-react";
 
 const STEPS = [
-  { n: "01", title: "Upload", icon: <Upload size={38} strokeWidth={1.6} />,
-    text: "Record the patient code and eye, and upload a fundus photograph." },
-  { n: "02", title: "Analyse", icon: <Eye size={38} strokeWidth={1.6} />,
-    text: "RetinaX.ai preprocesses the image and estimates diabetic-retinopathy severity." },
-  { n: "03", title: "Review", icon: <ClipboardCheck size={38} strokeWidth={1.6} />,
-    text: "Inspect the grade and the explanation, then agree with the assessment or record your own — the AI's grade is kept either way." },
+  {
+    n: "01",
+    title: "Upload",
+    icon: <Upload size={38} strokeWidth={1.75} />,
+    text: "Record the patient code and eye, and upload a fundus photograph.",
+  },
+  {
+    n: "02",
+    title: "Analyse",
+    icon: <Eye size={38} strokeWidth={1.75} />,
+    text: "One model estimates the ICDR grade. A separate detector marks possible lesions.",
+  },
+  {
+    n: "03",
+    title: "Review",
+    icon: <ClipboardCheck size={38} strokeWidth={1.75} />,
+    text: "Check the marks and record your assessment. The original AI grade stays on file.",
+  },
 ];
 
 export default function HowItWorks() {
@@ -14,20 +26,38 @@ export default function HowItWorks() {
     <section className="section" id="how-it-works">
       <div className="container">
         <span className="eyebrow">Workflow</span>
-        <h2 className="h2">How It Works</h2>
+        <h2 className="h2">How it works</h2>
         <p className="section-lead">
-          From fundus image to explainable assessment in three steps.
+          Follow one eye from photograph to review.
         </p>
 
         <div className="flow">
-          <svg className="flow-curve" viewBox="0 0 1000 190"
-               preserveAspectRatio="none" aria-hidden="true">
-            <path d="M 212 78 C 285 145, 370 145, 448 78" fill="none"
-                  stroke="var(--retina)" strokeWidth="2.5" strokeDasharray="9 9"
-                  strokeLinecap="round" opacity="0.55" vectorEffect="non-scaling-stroke" />
-            <path d="M 552 78 C 625 18, 710 18, 788 60" fill="none"
-                  stroke="var(--retina)" strokeWidth="2.5" strokeDasharray="9 9"
-                  strokeLinecap="round" opacity="0.55" vectorEffect="non-scaling-stroke" />
+          <svg
+            className="flow-curve"
+            viewBox="0 0 1000 190"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M 212 78 C 285 145, 370 145, 448 78"
+              fill="none"
+              stroke="var(--accent)"
+              strokeWidth="2.5"
+              strokeDasharray="9 9"
+              strokeLinecap="round"
+              opacity="0.55"
+              vectorEffect="non-scaling-stroke"
+            />
+            <path
+              d="M 552 78 C 625 18, 710 18, 788 60"
+              fill="none"
+              stroke="var(--accent)"
+              strokeWidth="2.5"
+              strokeDasharray="9 9"
+              strokeLinecap="round"
+              opacity="0.55"
+              vectorEffect="non-scaling-stroke"
+            />
           </svg>
 
           {STEPS.map((step, i) => (

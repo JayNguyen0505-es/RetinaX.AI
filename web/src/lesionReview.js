@@ -128,3 +128,83 @@ export function exportReview(caseId, modelGrade, lesions, size, marks) {
     originalLesions:lesions, marks, preview:previewGrade(marks,lesions,size),
     scope:'Local research review draft; not saved to the case API or used to train a model.'};
 }
+
+function polygonArea({polygon}) {
+  return Math.abs(polygon.reduce((sum,[x,y],i)=>{
+    const [u,v] = polygon[(i+1)%polygon.length];
+    return sum + x*v - y*u;
+  },0))/2;
+}
+
+export function keyFindings({grade, marks, lesions, size}) {
+  const active = marks.filter(m=>m.state!=='rejected');
+  const ids = new Set(active.filter(m=>m.source==='clinician').map(m=>m.id));
+  const groups = Object.fromEntries(TYPE_KEYS.map(key=>[key,active.filter(m=>m.key===key)]));
+  const {MA,HE,EX,SE,IRMA,NV} = groups;
+  const notAssessed = sourceClasses(lesions).filter(c=>c.state==='not_assessed').map(c=>c.key);
+  const quadrants = [0,0,0,0];
+  if(validFrame(size)) for(const mark of HE) {
+    const {x,y}=centre(mark);
+    quadrants[(x>=size.width/2?1:0)+(y>=size.height/2?2:0)]++;
+  }
+  const extensive = quadrants.every(n=>n>20);
+  const include = group=>group.forEach(m=>ids.add(m.id));
+  function example(group) {
+    const best = group.slice().sort((a,b)=>(b.confidence??-1)-(a.confidence??-1)
+      || polygonArea(b)-polygonArea(a))[0];
+    if(best) ids.add(best.id);
+  }
+  let basis='defining', headline='', detail='';
+  switch(grade) {
+    case 4:
+      if(NV.length) {
+        include(NV);
+        headline='Neovascularisation';
+      } else {
+        basis='supporting';
+        headline='No neovascularisation located';
+        [IRMA,HE,SE,EX,MA].forEach(example);
+        detail='The model graded this eye 4, but no neovascularisation was located. Check the disc, the arcades and for preretinal or vitreous haemorrhage yourself.';
+      }
+      break;
+    case 3:
+      include(IRMA);
+      if(extensive || !IRMA.length) include(HE);
+      headline=extensive ? 'Over 20 haemorrhages in each quadrant' : 'IRMA';
+      if(!extensive && !IRMA.length) {
+        basis='supporting';
+        headline='The marks do not meet 4-2-1';
+      }
+      detail='Venous beading is not assessed by this software.';
+      break;
+    case 2:
+      include(HE);
+      [EX,SE].forEach(example);
+      headline=HE.length?'Haemorrhages by quadrant':EX.length || SE.length?'Exudates':'No haemorrhages or exudates located';
+      if(!HE.length && !EX.length && !SE.length) basis='none';
+      detail=MA.length+' microaneurysm'+(MA.length===1?'':'s')+' marked.';
+      break;
+    case 1:
+      include(MA);
+      headline=MA.length?'Microaneurysms':'No microaneurysms located';
+      if(!MA.length) basis='none';
+      if(active.length>MA.length) detail='Other lesion types were also found.';
+      break;
+    case 0:
+      basis='none';
+      headline='No diabetic retinopathy found by the model.';
+      if(active.length) detail=active.length+' mark'+(active.length===1?' is':'s are')+' available in All lesions.';
+      break;
+    default:
+      basis='none';
+      headline='No model grade available';
+      include(active);
+  }
+  const rule=NV.length?4:extensive || IRMA.length?3:HE.length || EX.length || SE.length?2:MA.length?1:0;
+  if(grade!=null && grade!==rule && basis!=='supporting') {
+    detail=(detail+' The lesion rule differs from the model grade.').trim();
+  }
+  const hiddenByType={};
+  for(const m of marks) if(!ids.has(m.id)) hiddenByType[m.key]=(hiddenByType[m.key]||0)+1;
+  return {ids,basis,headline,detail,quadrants,shown:ids.size,total:marks.length,hiddenByType,notAssessed};
+}

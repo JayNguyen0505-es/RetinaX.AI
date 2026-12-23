@@ -7,7 +7,7 @@ const when = (iso) =>
 
 function StatusCell({ c }) {
   if (c.status === "PROCESSING") return <span className="muted">Grading…</span>;
-  if (c.status === "FAILED") return <span style={{ color: "var(--g4)" }}>Grading failed</span>;
+  if (c.status === "FAILED") return <span style={{ color: "var(--danger)" }}>Grading failed</span>;
   if (c.status === "GRADED") return <span className="pill pill-live">Awaiting review</span>;
   return (
     <span className="muted">
@@ -233,10 +233,10 @@ export default function Cases() {
   }
 
   return (
-    <div className="page stack" style={{ gap: 18 }}>
+    <div className="page stack worklist" style={{ gap: 18 }}>
       <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
         <div className="stack" style={{ gap: 2 }}>
-          <h1 style={{ fontSize: 23, fontWeight: 600, margin: 0 }}>My cases</h1>
+          <h1 style={{ fontSize: 32, fontWeight: 600, margin: 0 }}>My cases</h1>
           <div className="muted" style={{ fontSize: 13.5 }}>
             {!cases ? "Loading…"
               : filtering
@@ -244,14 +244,14 @@ export default function Cases() {
                 : `${allPatients} patient${allPatients === 1 ? "" : "s"} · ${waiting} awaiting your review`}
           </div>
         </div>
-        <Link to="/cases/new"><button className="btn">+ New case</button></Link>
+        {cases?.length>0 && <Link className="btn new-link" to="/cases/new">+ New case</Link>}
       </div>
 
       {error && <div className="err">{error}</div>}
       {clearError && <div className="err">{clearError}</div>}
 
       {cases && cases.length > 0 && (
-        <div className="card row" style={{ padding: 12, gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+        <div className="row filters" style={{ padding: 0, gap: 12, flexWrap: "wrap", alignItems: "center" }}>
           <div className="row grow" style={{ gap: 8, minWidth: 240, position: "relative" }}>
             <label className="label" htmlFor="case-search" style={{ position: "absolute", left: -9999 }}>
               Search cases
@@ -396,9 +396,7 @@ export default function Cases() {
             A new account starts empty — you only ever see cases you uploaded
             yourself. Add a fundus photograph and the model will grade it.
           </div>
-          <Link to="/cases/new" style={{ marginTop: 4 }}>
-            <button className="btn">+ New case</button>
-          </Link>
+          <Link className="btn new-link" to="/cases/new">+ New case</Link>
         </div>
       )}
 
@@ -406,18 +404,17 @@ export default function Cases() {
         <div className="card" style={{ overflow: "hidden" }}>
           <table className="table">
             <thead>
-              <tr><th>Patient</th><th>Eye</th><th>Captured</th><th>AI grade</th><th>Status</th><th aria-label="Select" /></tr>
+              <tr><th>Patient</th><th>Eye</th><th>Captured</th><th>Model grade</th><th>Status</th><th aria-label="Select" /></tr>
             </thead>
             <tbody>
               {shown.map((p) =>
                 p.rows.map((c, i) => (
-                  <tr key={c.id} onClick={() => navigate(`/cases/${c.id}`)}
-                      style={i === 0 && p !== shown[0] ? { borderTop: "2px solid var(--line-strong)" } : undefined}>
+                  <tr key={c.id} onClick={() => navigate(`/cases/${c.id}`)}>
                     <td className="mono">
                       {i === 0 ? (
-                        <span>{p.patientCode}</span>
+                        <Link to={`/cases/${c.id}`} onClick={e=>e.stopPropagation()}>{p.patientCode}</Link>
                       ) : (
-                        <span className="muted" style={{ fontSize: 12 }}>↳ same patient</span>
+                        <Link to={`/cases/${c.id}`} onClick={e=>e.stopPropagation()} aria-label={`Open ${p.patientCode} ${c.eye}`}>Same patient</Link>
                       )}
                     </td>
                     <td>{c.eye}</td>
@@ -425,8 +422,7 @@ export default function Cases() {
                     <td>
                       {c.grade == null ? <span className="muted">—</span> : (
                         <span className="row" style={{ gap: 9 }}>
-                          <span className="dot" style={{ background: gradeVar(c.grade) }} />
-                          {c.grade} · {GRADES[c.grade]}
+                          <strong className="grade-chip" style={{ "--grade": gradeVar(c.grade) }}>{c.grade}</strong> {GRADES[c.grade]}
                         </span>
                       )}
                     </td>
@@ -473,10 +469,7 @@ export default function Cases() {
       )}
 
       <div className="muted" style={{ fontSize: 12 }}>
-        You only see cases you uploaded. Each row is one eye; a patient's two eyes are grouped.
-        "Worse eye" is the higher of the two grades — the doctor's correction where one exists,
-        otherwise the model's. "Referable" means grade 2 or above, the threshold at which
-        screening guidelines send a patient on to an ophthalmologist.
+        Each row represents one eye. The referable filter includes grades 2–4 and uses your corrected grade when available.
       </div>
     </div>
   );

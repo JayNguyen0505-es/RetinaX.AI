@@ -2,9 +2,6 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { CircleCheck, CirclePause, LoaderCircle, TriangleAlert, WifiOff } from "lucide-react";
 import { api } from "./api.js";
 
-// One poller for the whole app: the header pill and the New case panel read the
-// same state. The server decides whether the model may start (it refuses when
-// the shared GPU machine is short of memory); this only asks and reports.
 let snapshot = { state: null, eta: null, total: null, at: 0, note: null, pending: false };
 const subs = new Set();
 let timer = null;
@@ -99,15 +96,6 @@ const ICON = {
   offline: WifiOff,
 };
 
-const PILL = {
-  ready: "AI model ready",
-  starting: "AI model starting",
-  standby: "AI model on standby",
-  low_memory: "Server busy",
-  unreachable: "AI model unreachable",
-  offline: "Server offline",
-};
-
 const PANEL = {
   ready: ["AI model ready", "Each photograph is graded in a few seconds."],
   starting: ["Starting the AI model…",
@@ -122,27 +110,6 @@ const PANEL = {
 };
 
 const canStart = (state) => state === "standby" || state === "low_memory";
-
-export default function ModelStatusPill() {
-  const s = useModelStatus();
-  const eta = useEta(s);
-  if (!s.state) return null;
-  const Icon = ICON[s.state];
-  return (
-    <div className={`status-pill is-${s.state}`} role="status" aria-live="polite" title={s.note || PANEL[s.state][1]}>
-      <Icon size={16} className={s.state === "starting" ? "spin" : undefined} aria-hidden="true" />
-      <span className="status-pill-text">
-        {PILL[s.state]}
-        {eta ? ` · ~${fmt(eta)}` : ""}
-      </span>
-      {canStart(s.state) && (
-        <button type="button" onClick={startModel} disabled={s.pending}>
-          {s.pending ? "Starting…" : s.state === "low_memory" ? "Retry" : "Start"}
-        </button>
-      )}
-    </div>
-  );
-}
 
 export function ModelStatusPanel() {
   const s = useModelStatus();
