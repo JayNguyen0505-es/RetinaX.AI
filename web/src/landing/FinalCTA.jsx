@@ -1,12 +1,26 @@
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
-export default function FinalCTA() {
+
+export default function FinalCTA({ me }) {
   return (
-    <section className="container rx-cta">
-      <h2>Review a sample case</h2>
-      <Link className="rx-primary" to="/guide#reading">
-        Open the guide <ArrowRight size={18} />
-      </Link>
+    <section className="section">
+      <div className="container">
+        <div className="cta">
+          <h2 className="h2 cta-title">
+            Bring explainable AI into retinal screening.
+          </h2>
+          <p>
+            Try the sample cases in the guide, or sign in to review your own.
+          </p>
+          <div className="cta-actions">
+            <Link to={me ? "/cases" : "/login"} className="btn btn-accent btn-lg">
+              {me ? "My cases" : "Sign in"}
+            </Link>
+            <Link to="/guide" state={{ inside: true }} className="btn btn-ghost btn-lg">
+              Open the guide
+            </Link>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }

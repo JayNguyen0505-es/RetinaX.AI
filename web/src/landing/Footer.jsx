@@ -6,7 +6,7 @@ export default function Footer() {
     <footer className="footer">
       <div className="container footer-inner">
         <div className="footer-brand">
-          <Link to="/" className="rx-brand" aria-label="RetinaX.ai home">
+          <Link to="/" className="brand" aria-label="RetinX.ai home">
             <span className="brand-mark" aria-hidden="true">
               <Eye size={22} />
             </span>

@@ -37,44 +37,29 @@ export function useSamples() {
   return data;
 }
 
-export function Photograph({ sample, marks, quadrants }) {
-  const [failed, setFailed] = useState(false);
-  const { image, width, height } = sample;
+// The retina sits in the middle of each photograph, so a centred square crop
+// fits the round frames used across the landing page and the guide.
+export function Fundus({ sample, marks = [] }) {
+  const { image, width, height, grade } = sample;
   return (
-    <div className="book-photo">
-      {failed ? (
-        <p role="alert">Photograph unavailable.</p>
-      ) : (
-        <div style={{ aspectRatio: width + "/" + height }}>
-          <img
-            src={image}
-            onError={() => setFailed(true)}
-            alt={"Sample fundus photograph, ICDR grade " + sample.grade}
-          />
-          <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-            {quadrants && (
-              <path
-                d={`M${width / 2} 0V${height}M0 ${height / 2}H${width}`}
-                stroke="#fff"
-                strokeOpacity=".55"
-                strokeDasharray="6 6"
-                vectorEffect="non-scaling-stroke"
-              />
-            )}
-            {marks.map(({ id, key, polygon }) => (
-              <polygon
-                key={id}
-                points={polygon.join(" ")}
-                fill={colours[key]}
-                fillOpacity=".24"
-                stroke={colours[key]}
-                strokeWidth="2"
-                vectorEffect="non-scaling-stroke"
-              />
-            ))}
-          </svg>
-        </div>
-      )}
-    </div>
+    <svg
+      className="fundus"
+      viewBox={`${(width - height) / 2} 0 ${height} ${height}`}
+      role="img"
+      aria-label={`Sample fundus photograph, ICDR grade ${grade}, ${marks.length} marks shown`}
+    >
+      <image href={image} width={width} height={height} />
+      {marks.map(({ id, key, polygon }) => (
+        <polygon
+          key={id}
+          points={polygon.join(" ")}
+          fill={colours[key]}
+          fillOpacity=".28"
+          stroke={colours[key]}
+          strokeWidth="2"
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
+    </svg>
   );
 }

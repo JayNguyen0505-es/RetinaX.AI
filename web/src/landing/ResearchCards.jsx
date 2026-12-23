@@ -1,83 +1,83 @@
 import { useEffect, useRef, useState } from "react";
-const results = [
-  [
-    "Messidor-2",
-    0.872,
-    "1,744 photographs, two-model ensemble, no Messidor-2 labels used in training",
-  ],
-  ["MAPLES-DR", 0.818, "198 photographs, adapted with 80 local labels"],
-  ["MESSIDOR", 0.903, "963 photographs, adapted with 80 local labels"],
-  [
-    "Proposed method",
-    null,
-    "Lesion-aware few-shot adapter, with the MS-Lesion detector",
-  ],
+
+const STATS = [
+  { label: "Messidor-2 QWK", value: 0.872,
+    note: "1,744 photographs, no Messidor-2 labels used in training" },
+  { label: "MAPLES-DR QWK", value: 0.818,
+    note: "198 photographs, adapted with 80 local labels" },
+  { label: "MESSIDOR QWK", value: 0.903,
+    note: "963 photographs, adapted with 80 local labels" },
+  { label: "Proposed method", text: "ProtoAdapt",
+    note: "Lesion-aware few-shot adapter, with the MS-Lesion detector" },
 ];
-function CountUp({ target }) {
-  const ref = useRef(null);
-  const [value, setValue] = useState(target);
+
+function CountUp({ target, start }) {
+  const [display, setDisplay] = useState(0);
   useEffect(() => {
-    const media = matchMedia("(prefers-reduced-motion: reduce)");
-    if (media.matches || !window.IntersectionObserver) return;
-    setValue(0);
-    let frame;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      observer.disconnect();
-      const start = performance.now();
-      function tick(now) {
-        const t = Math.min(1, Math.max(0, (now - start) / 950));
-        setValue(t === 1 ? target : target * (1 - (1 - t) ** 3));
-        if (t < 1) frame = requestAnimationFrame(tick);
-      }
-      frame = requestAnimationFrame(tick);
-    });
-    function finish() {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-      setValue(target);
+    if (!start) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setDisplay(target);
+      return;
     }
-    media.addEventListener("change", finish);
-    observer.observe(ref.current);
-    return () => {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-      media.removeEventListener("change", finish);
+    const begin = performance.now();
+    let frame = 0;
+    const tick = (now) => {
+      const progress = Math.min(Math.max((now - begin) / 1600, 0), 1);
+      setDisplay(target * (1 - Math.pow(1 - progress, 3)));
+      if (progress < 1) frame = requestAnimationFrame(tick);
     };
-  }, [target]);
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [start, target]);
   return (
     <>
-      <span className="rx-sr">{target.toFixed(3)}</span>
-      <span aria-hidden="true" ref={ref}>
-        {value.toFixed(3)}
-      </span>{" "}
-      <small>QWK</small>
+      <span aria-hidden="true">{display.toFixed(3)}</span>
+      <span className="sr-only">{target.toFixed(3)}</span>
     </>
   );
 }
+
 export default function ResearchCards() {
+  const [visible, setVisible] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setVisible(true);
+        observer.disconnect();
+      },
+      { threshold: 0.35 },
+    );
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <section className="section container" id="research">
-      <span className="eyebrow">Research</span>
-      <h2>Evaluated on public benchmarks</h2>
-      <p className="section-lead">
-        Our manuscript reports these results for the research system on public
-        datasets. These results are not clinical validation. This demo currently
-        runs an earlier grading model.
-      </p>
-      <div className="rx-results">
-        {results.map(([name, value, note]) => (
-          <article key={name}>
-            <strong>{name}</strong>
-            <h3>{value ? <CountUp target={value} /> : "ProtoAdapt"}</h3>
-            {note}
-          </article>
-        ))}
+    <section className="section section-alt" id="research">
+      <div className="container">
+        <span className="eyebrow">Research</span>
+        <h2 className="h2">Evaluated on Public Benchmarks</h2>
+        <p className="section-lead">
+          Results of the research system in our manuscript, on public datasets.
+          They are not clinical validation, and this demo currently runs an
+          earlier grading model. QWK measures agreement with expert grades; 1 is
+          perfect.
+        </p>
+
+        <div className="stat-row" ref={ref}>
+          {STATS.map((stat) => (
+            <div className="card stat-card" key={stat.label}>
+              <span className="stat-label">{stat.label}</span>
+              <strong className="stat-value">
+                {stat.text ?? <CountUp target={stat.value} start={visible} />}
+              </strong>
+              <span className="stat-note">{stat.note}</span>
+            </div>
+          ))}
+        </div>
       </div>
-      <p>
-        Quadratic weighted kappa (QWK) measures agreement with expert grades. A
-        score of 1 means perfect agreement.
-      </p>
     </section>
   );
 }

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Routes, Route, Navigate, Link, useNavigate, useLocation } from "react-router-dom";
 import { Eye } from "lucide-react";
 import { api } from "./api.js";
-import Guide from "./guide/Guide.jsx";
 import Landing from "./landing/Landing.jsx";
 import Login from "./pages/Login.jsx";
 import Cases from "./pages/Cases.jsx";
@@ -42,18 +41,16 @@ export default function App() {
         };
     }, []);
 
-    if (location.pathname === "/guide" || location.pathname === "/guide/") {
-        return <Guide me={me} onSignOut={setMe} />;
-    }
-
     // The landing page is public and renders immediately. Waiting on the session
     // check would show a spinner to a visitor who is not signing in at all.
     // If the session check later confirms they are already signed in (e.g. they
     // logged in from another tab), bounce them straight to their worklist.
-    if (location.pathname === "/") {
+    // /guide is the landing page with the guide open on top of it.
+    const guideOpen = /^\/guide\/?$/.test(location.pathname);
+    if (location.pathname === "/" || guideOpen) {
         return (
             <>
-                <Landing me={me} onSignOut={setMe} />
+                <Landing me={me} onSignOut={setMe} guideOpen={guideOpen} />
                 {me && <ChatbotPopup />}
             </>
         );
@@ -123,7 +120,7 @@ export default function App() {
                     </span>
                 </Link>
                 <div className="row" style={{ gap: 14 }}>
-                    <Link className="guide-link" to="/guide" onClick={e=>{
+                    <Link className="guide-link" to="/guide" state={{ inside: true }} onClick={e=>{
                         if ((newCaseDirty || caseDirty) && !window.confirm("You have unsaved changes. Leaving this page will discard them. Continue?")) e.preventDefault();
                     }}>Guide</Link>
                     <span style={{ fontSize: 13.5 }}>{me.fullName}</span>
