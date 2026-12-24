@@ -208,8 +208,7 @@ function CaseDetailInner({onDirtyChange}) {
   // The saved grade stays independent of edits to lesion marks.
   const modelResult = (
     <>
-          <div className="card stack" style={{ padding: 16, gap: 14 }}>
-            <div className="label">{t("Model grade")}</div>
+          <div className="card stack" role="group" aria-label={t("Model grade")} style={{ padding: 16, gap: 14 }}>
             {c.grade == null ? (
               <div className="muted">
                 {processing ? t("The model is grading this image…")
@@ -323,7 +322,7 @@ function CaseDetailInner({onDirtyChange}) {
                 ))}
               </div>
               {agreement === "AGREE" && (
-                <div className="stack" style={{ gap: 6 }}>
+                <div className="stack reason-field" style={{ gap: 6 }}>
                   <div className="row" style={{ justifyContent: "space-between" }}>
                     <span style={{ fontSize: 13 }}>{t("Note")}</span>
                     <span className="muted" style={{ fontSize: 11.5 }}>{t("Optional")}</span>
@@ -355,7 +354,7 @@ function CaseDetailInner({onDirtyChange}) {
                     </div>
                   </div>
 
-                  <div className="stack" style={{ gap: 6 }}>
+                  <div className="stack reason-field" style={{ gap: 6 }}>
                     <div className="row" style={{ justifyContent: "space-between" }}>
                       <span style={{ fontSize: 13 }}>{t("Reason")}</span>
                       <span style={{ fontSize: 13, color: "var(--danger)" }}>{t("Required")}</span>

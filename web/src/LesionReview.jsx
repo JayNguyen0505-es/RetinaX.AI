@@ -522,7 +522,6 @@ export default function LesionReview({caseData: c, onDirtyChange, sideTop, sideB
           })}</div>
           {grid && <p>{t("HE counts per image quadrant")} · {findings.quadrants.join(' / ')}</p>}
           {findings.notAssessed.length>0 && <p>{t("Not assessed")} · {findings.notAssessed.join(', ')}</p>}
-          <p className="lr-muted">{t("A separate model assigns the grade.")}</p>
         </section> : <aside className="lr-review-column" aria-labelledby="lr-list-title">
 
 

@@ -448,7 +448,6 @@ export default {
   "Clinician-added": "Bác sĩ thêm",
   "HE counts per image quadrant": "Số xuất huyết theo góc phần tư",
   "Not assessed": "Chưa đánh giá",
-  "A separate model assigns the grade.": "Mức độ do một mô hình riêng đưa ra.",
   "No neovascularisation located": "Không tìm thấy tân mạch",
   "Over 20 haemorrhages in each quadrant": "Trên 20 xuất huyết ở mỗi góc phần tư",
   "The marks do not meet 4-2-1": "Các vùng đánh dấu chưa thỏa quy tắc 4-2-1",
