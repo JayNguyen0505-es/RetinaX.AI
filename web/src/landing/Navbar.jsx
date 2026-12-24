@@ -3,11 +3,18 @@ import { Link } from "react-router-dom";
 import { Eye } from "lucide-react";
 import { api } from "../api.js";
 
-const LINKS = [
+export const LINKS = [
   { id: "features", label: "Features" },
   { id: "how-it-works", label: "How It Works" },
   { id: "research", label: "Research" },
 ];
+
+export function goToSection(id) {
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document
+    .getElementById(id)
+    ?.scrollIntoView({ behavior: still ? "instant" : "smooth" });
+}
 
 export default function Navbar({ me, onSignOut }) {
   const [scrolled, setScrolled] = useState(false);
@@ -27,13 +34,6 @@ export default function Navbar({ me, onSignOut }) {
     onScroll();
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-
-  function goToSection(id) {
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document
-      .getElementById(id)
-      ?.scrollIntoView({ behavior: still ? "instant" : "smooth" });
-  }
 
   async function signOut() {
     await api.logout();

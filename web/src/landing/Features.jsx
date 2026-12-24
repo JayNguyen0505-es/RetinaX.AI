@@ -105,7 +105,7 @@ export default function Features() {
   useEffect(() => {
     if (hover || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setTimeout(
-      () => setIndex((prev) => (prev + 1) % FEATURES.length), 7000);
+      () => setIndex((prev) => (prev + 1) % FEATURES.length), 6000);
     return () => window.clearTimeout(timer);
   }, [index, hover]);
 

@@ -1,6 +1,5 @@
 const PARTNERS = [
   { name: "USTH", src: "/assets/usth-logo.png", href: "https://usth.edu.vn/en/" },
-  { name: "CIE", src: "/assets/cie-logo.png", href: "https://usth.edu.vn/cie/" },
   { name: "Analytics Everywhere Lab", src: "/assets/aelab-logo.png", href: "https://www.cs.unb.ca/~hcao3/" },
   { name: "UNB", src: "/assets/unb-logo.png", href: "https://www.unb.ca/" },
 ];

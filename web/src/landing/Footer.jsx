@@ -1,12 +1,13 @@
 import { Link } from "react-router-dom";
 import { Eye } from "lucide-react";
+import { LINKS, goToSection } from "./Navbar.jsx";
 
-export default function Footer() {
+export default function Footer({ me }) {
   return (
     <footer className="footer">
       <div className="container footer-inner">
         <div className="footer-brand">
-          <Link to="/" className="brand" aria-label="RetinX.ai home">
+          <Link to="/" className="brand" aria-label="RetinaX.ai home">
             <span className="brand-mark" aria-hidden="true">
               <Eye size={22} />
             </span>
@@ -21,12 +22,16 @@ export default function Footer() {
           </p>
         </div>
 
-        <div className="footer-col">
-          <h4>Project</h4>
-          <span>Lesion-Aware Explainable AI</span>
-          <span>DR Grading on Fundus Images</span>
-          <span>USTH</span>
-        </div>
+        <nav className="footer-col" aria-label="Footer navigation">
+          <h4>Explore</h4>
+          <Link to="/guide" state={{ inside: true }}>Open the guide</Link>
+          <Link to={me ? "/cases" : "/login"}>{me ? "My cases" : "Sign in"}</Link>
+          {LINKS.map((link) => (
+            <button key={link.id} type="button" onClick={() => goToSection(link.id)}>
+              {link.label}
+            </button>
+          ))}
+        </nav>
 
         <div className="footer-col">
           <h4>Status</h4>

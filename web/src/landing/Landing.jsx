@@ -6,7 +6,6 @@ import Features from "./Features.jsx";
 import PartnerLogos from "./PartnerLogos.jsx";
 import HowItWorks from "./HowItWorks.jsx";
 import ResearchCards from "./ResearchCards.jsx";
-import FinalCTA from "./FinalCTA.jsx";
 import GuideModal from "../guide/GuideModal.jsx";
 
 /**
@@ -26,9 +25,8 @@ export default function Landing({ me, onSignOut, guideOpen }) {
         <HowItWorks />
         <ResearchCards />
         <PartnerLogos />
-        <FinalCTA me={me} />
       </main>
-      <Footer />
+      <Footer me={me} />
       {guideOpen && <GuideModal />}
     </div>
   );

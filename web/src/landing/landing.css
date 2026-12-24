@@ -443,128 +443,266 @@
   height: 52px;
   margin: 0 auto 6px;
 }
+/* ----------------------------------------------------------------- hero --
+ * Always one full screen, whatever the display, so Features starts below the
+ * fold. The words take the room they need; the retina rises from the bottom
+ * edge into what is left: its upper half on a wide screen, a little more on
+ * a phone. The colours come from the photograph. */
 .rx-landing .hero-dark {
   position: relative;
   overflow: hidden;
-  margin-top: -72px;
-  padding: 150px 0 120px;
-  min-height: 77vh;
-  display: flex;
-  align-items: center;
-  background: radial-gradient(
-      circle at 72% 30%,
-      rgba(246, 154, 88, 0.38),
-      transparent 48%
-    ),
-    linear-gradient(135deg, #510e0e 0%, #662d0e 60%, #943f10 100%);
-}
-.rx-landing .hero-grid {
+  margin-top: -73px; /* the bar above: 72px and its 1px border */
+  padding-top: calc(73px + clamp(20px, 5vh, 64px));
+  min-height: 100vh;
+  min-height: 100svh;
   display: grid;
-  grid-template-columns: 0.72fr 1.28fr;
-  gap: 40px;
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(230px, 1fr);
+  gap: clamp(34px, 5vh, 56px);
+  background:
+    radial-gradient(ellipse 75% 70% at 50% 100%, rgba(240, 116, 42, 0.6), transparent),
+    linear-gradient(180deg, #3a120a 0%, #551b0b 55%, #7a2a0d 100%);
 }
 .rx-landing .hero-copy {
+  max-width: 940px;
+  margin: 0 auto;
+  padding: 0 24px;
   color: #fff;
+  text-align: center;
 }
 .rx-landing .hero-dark .h1 {
+  margin: 0 0 18px;
   color: #fff;
+  font-size: clamp(33px, 4vw, 62px);
+  text-wrap: balance;
 }
 .rx-landing .hero-sub {
-  font-size: 21px;
-  font-weight: 600;
-  color: #ffcfa8;
-  margin: 0 0 16px;
-  max-width: 650px;
-}
-.rx-landing .hero-body {
-  font-size: 16.5px;
-  color: rgba(255, 255, 255, 0.84);
-  max-width: 640px;
-  margin: 0 0 30px;
+  margin: 0 auto 26px;
+  max-width: 600px;
+  color: #f7dcc8;
+  font-size: 18px;
+  text-wrap: balance;
 }
 .rx-landing .hero-actions {
-  display: flex;
-  gap: 14px;
-  margin-bottom: 22px;
-  flex-wrap: wrap;
+  margin-bottom: 16px;
 }
 .rx-landing .hero-dark .disclaimer {
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 236, 222, 0.75);
 }
-.rx-landing .hero-stack {
+.rx-landing .hero-figure {
   position: relative;
-  min-height: 440px;
-  margin-left: -60px;
+  margin: 0;
+  container-type: size;
 }
-.rx-landing .hero-img-card {
+.rx-landing .hero-eye {
+  --eye: min(200cqh, 112cqw);
   position: absolute;
-  border-radius: 20px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: var(--shadow-lg);
-  background: #0b141f;
+  left: calc(50% - var(--eye) / 2);
+  top: max(0px, 100cqh - var(--eye) * 0.8);
+  width: var(--eye);
+  height: var(--eye);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(255, 206, 166, 0.4), 0 0 110px rgba(255, 140, 66, 0.38);
 }
-.rx-landing .hero-img-card img {
+.rx-landing .hero-eye img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  border-radius: 50%;
 }
-.rx-landing .hero-img-main {
-  width: 74%;
-  aspect-ratio: 1 / 1;
-  left: 0;
-  top: 0;
-}
-.rx-landing .hero-img-overlay {
-  width: 52%;
-  aspect-ratio: 1 / 1;
-  right: 0;
-  bottom: 0;
-}
-.rx-landing .hero-img-overlay::after {
+/* The photograph darkens towards its rim, as a retina does. */
+.rx-landing .hero-eye::after {
   content: "";
   position: absolute;
   inset: 0;
-  box-shadow: inset 0 0 0 2px rgba(240, 138, 67, 0.45);
-  border-radius: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 60px rgba(38, 10, 4, 0.5);
+  pointer-events: none;
 }
-.rx-landing .float-badge {
+/* Shade under the credit line. */
+.rx-landing .hero-figure::after {
+  content: "";
   position: absolute;
-  z-index: 3;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  background: rgba(255, 255, 255, 0.94);
-  color: var(--navy-deep);
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  padding: 8px 14px;
+  inset: auto 0 0;
+  height: 96px;
+  background: linear-gradient(transparent, rgba(44, 13, 6, 0.78));
+  pointer-events: none;
+}
+.rx-landing .hero-scan,
+.rx-landing .hero-marks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.rx-landing .hero-scan {
+  opacity: 0;
+  animation: heroScanFade 12s linear infinite;
+}
+.rx-landing .hero-scan::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-right: 2px solid rgba(255, 240, 222, 0.95);
+  background: linear-gradient(90deg, transparent 72%, rgba(255, 214, 170, 0.34));
+  transform: translateX(-100%);
+  animation: heroScan 12s linear infinite;
+}
+.rx-landing .hero-marks {
+  animation: heroMarks 12s linear infinite;
+}
+.rx-landing .hero-marks polygon {
+  fill: rgba(255, 255, 255, 0.14);
+  stroke: #fff;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+}
+.rx-landing .hero-marks .hero-mark-EX {
+  stroke: #ffe95c;
+}
+.rx-landing .hero-label,
+.rx-landing .hero-grade {
+  position: absolute;
+  z-index: 1;
+  white-space: nowrap;
+  animation: heroNames 12s linear infinite;
+}
+.rx-landing .hero-label {
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: rgba(30, 9, 4, 0.82);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rx-landing .hero-label::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 7px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+}
+.rx-landing .hero-label-ex::before {
+  border-color: #ffe95c;
+}
+.rx-landing .hero-label-ex {
+  right: 43%;
+  top: 31%;
+}
+.rx-landing .hero-label-he {
+  right: 16%;
+  top: 20%;
+}
+.rx-landing .hero-grade {
+  left: 50%;
+  top: -22px;
+  padding: 9px 18px;
   border-radius: 999px;
-  box-shadow: var(--shadow);
+  background: #fff;
+  color: var(--navy-deep);
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 10px 30px rgba(18, 5, 2, 0.4);
+  transform: translateX(-50%);
 }
-.rx-landing .float-badge svg {
-  color: var(--retina);
+.rx-landing .hero-grade b {
+  margin-left: 4px;
+  color: #b04a17;
+  font-size: 17px;
 }
-.rx-landing .badge-a {
-  top: 8%;
-  right: 2%;
+.rx-landing .hero-credit {
+  position: absolute;
+  left: 28px;
+  bottom: 22px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: rgba(255, 240, 228, 0.88);
+  font-size: 12px;
 }
-.rx-landing .badge-b {
-  top: 46%;
-  /* Was left: -23%, which pushed the badge off the left edge of the viewport
-     once the hero column got narrower than the demo's fixed layout. */
-  left: -8%;
+.rx-landing .hero-pause,
+.rx-landing .hero-next {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: 0;
+  border: 1px solid rgba(255, 224, 200, 0.35);
+  border-radius: 50%;
+  background: none;
+  color: #ffe9d8;
+  cursor: pointer;
+  transition: background 0.2s ease;
 }
-.rx-landing .badge-c {
-  bottom: 6%;
-  left: 33%;
+.rx-landing .hero-pause:hover,
+.rx-landing .hero-next:hover {
+  background: rgba(255, 224, 200, 0.16);
+}
+.rx-landing .hero-pause {
+  width: 28px;
+  height: 28px;
+}
+.rx-landing .hero-next {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 14px;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+}
+.rx-landing .hero-paused .hero-eye *,
+.rx-landing .hero-paused .hero-eye *::before {
+  animation-play-state: paused;
+}
+/* The four share one 12 s clock: the light crosses in the first 35%. */
+@keyframes heroScan {
+  0% { transform: translateX(-100%); }
+  35%, 100% { transform: translateX(0); }
+}
+@keyframes heroScanFade {
+  0%, 34% { opacity: 1; }
+  37%, 100% { opacity: 0; }
+}
+@keyframes heroMarks {
+  0% { clip-path: inset(0 100% 0 0); opacity: 1; }
+  35% { clip-path: inset(0); }
+  94% { clip-path: inset(0); opacity: 1; }
+  98%, 100% { clip-path: inset(0); opacity: 0; }
+}
+@keyframes heroNames {
+  0%, 37% { opacity: 0; }
+  41%, 94% { opacity: 1; }
+  98%, 100% { opacity: 0; }
+}
+@media (max-width: 900px) {
+  .rx-landing .hero-sub {
+    font-size: 17px;
+  }
+  .rx-landing .hero-label {
+    font-size: 12px;
+  }
+  .rx-landing .hero-credit {
+    left: 16px;
+    right: 16px;
+    bottom: 12px;
+    justify-content: center;
+    font-size: 11px;
+  }
+  .rx-landing .hero-next {
+    display: none;
+  }
 }
 .rx-landing .partners {
   background: var(--surface);
-  padding: 54px 0 64px;
-  border-bottom: 1px solid var(--line);
+  padding: 0 0 72px;
+}
+.rx-landing .partners-box {
+  padding-top: 56px;
+  border-top: 1px solid var(--line);
 }
 .rx-landing .partners-title {
   text-align: center;
@@ -597,12 +735,6 @@
 }
 .rx-landing .partner-aelab .partner-logo {
   height: 70px;
-  max-width: 250px;
-  transform: scale(1.35);
-  transform-origin: center;
-}
-.rx-landing .partner-cie .partner-logo {
-  height: 70px; 
   max-width: 250px;
   transform: scale(1.35);
   transform-origin: center;
@@ -916,6 +1048,14 @@
   z-index: 1;
   overflow: visible;
 }
+@keyframes dashFlow {
+  to {
+    stroke-dashoffset: -180;
+  }
+}
+.rx-landing .flow-curve path {
+  animation: dashFlow 6s linear infinite;
+}
 .rx-landing .flow-step {
   display: flex;
   flex-direction: column;
@@ -980,30 +1120,6 @@
   margin: 0;
   line-height: 1.65;
 }
-.rx-landing .cta {
-  background: linear-gradient(135deg, #351709 0%, #642b13 48%, #8d4118 100%);
-  border-radius: 26px;
-  padding: 60px;
-  text-align: center;
-  color: #fff;
-  box-shadow: var(--shadow-lg);
-}
-.rx-landing .cta-title {
-  color: #fff;
-  max-width: 640px;
-  margin: 0 auto 12px;
-}
-.rx-landing .cta p {
-  color: rgba(255, 255, 255, 0.8);
-  max-width: 520px;
-  margin: 0 auto 28px;
-}
-.rx-landing .cta-actions {
-  display: flex;
-  gap: 14px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
 .rx-landing .footer {
   background: linear-gradient(135deg, #3d1e0e 0%, #5a2c14 60%, #7a3a18 100%);
   color: rgba(255, 255, 255, 0.75);
@@ -1032,6 +1148,23 @@
   margin: 0 0 6px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+.rx-landing .footer-col a,
+.rx-landing .footer-col button {
+  align-self: flex-start;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+.rx-landing .footer-col a:hover,
+.rx-landing .footer-col button:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .rx-landing .footer-bottom {
   display: flex;
@@ -1526,7 +1659,7 @@
   margin: 26px 0 0;
 }
 @media (max-width: 1024px) {
-  .rx-landing .hero-grid, .rx-landing .about-grid, .rx-landing .carousel, .rx-landing .footer-inner, .rx-landing .result-grid {
+  .rx-landing .about-grid, .rx-landing .carousel, .rx-landing .footer-inner, .rx-landing .result-grid {
     grid-template-columns: 1fr;
   }
   .rx-landing .stat-row, .rx-landing .flow {
@@ -1538,15 +1671,8 @@
   .rx-landing .flow-curve {
     display: none;
   }
-  .rx-landing .h1 {
-    font-size: 38px;
-  }
   .rx-landing .carousel-copy {
     padding: 32px 26px;
-  }
-  .rx-landing .hero-stack {
-    min-height: 380px;
-    margin-left: 0;
   }
   .rx-landing .select-grid {
     grid-template-columns: 1fr;
@@ -1569,9 +1695,6 @@
   }
   .rx-landing .field-row, .rx-landing .mock-split {
     grid-template-columns: 1fr;
-  }
-  .rx-landing .cta {
-    padding: 38px 24px;
   }
   .rx-landing .footer-bottom {
     flex-direction: column;
@@ -2204,6 +2327,12 @@
   .rx-landing dialog.modal-shell {
     animation: none !important;
     transition: none !important;
+  }
+  .rx-landing .hero-scan::before {
+    animation: none;
+  }
+  .rx-landing .hero-pause {
+    display: none;
   }
 }
 /* Keep Previous / Next in reach on short screens. */

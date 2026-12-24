@@ -14,9 +14,12 @@ const STATS = [
 function CountUp({ target, start }) {
   const [display, setDisplay] = useState(0);
   useEffect(() => {
-    if (!start) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setDisplay(target);
+      return;
+    }
+    if (!start) {
+      setDisplay(0);
       return;
     }
     const begin = performance.now();
@@ -42,13 +45,14 @@ export default function ResearchCards() {
   const ref = useRef(null);
 
   useEffect(() => {
+    // Count again on every visit: start once a third of the row is in view,
+    // and go back to zero only when all of it has left the screen.
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry.isIntersecting) return;
-        setVisible(true);
-        observer.disconnect();
+        if (!entry.isIntersecting) setVisible(false);
+        else if (entry.intersectionRatio >= 0.35) setVisible(true);
       },
-      { threshold: 0.35 },
+      { threshold: [0, 0.35] },
     );
     observer.observe(ref.current);
     return () => observer.disconnect();
