@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, GRADES, gradeVar } from "../api.js";
+import { locale, t, tm, tn } from "../i18n/index.js";
 
 const when = (iso) =>
-  new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString(locale(), { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 
 function StatusCell({ c }) {
-  if (c.status === "PROCESSING") return <span className="muted">Grading…</span>;
-  if (c.status === "FAILED") return <span style={{ color: "var(--danger)" }}>Grading failed</span>;
-  if (c.status === "GRADED") return <span className="pill pill-live">Awaiting review</span>;
+  if (c.status === "PROCESSING") return <span className="muted">{t("Grading…")}</span>;
+  if (c.status === "FAILED") return <span style={{ color: "var(--danger)" }}>{t("Grading failed")}</span>;
+  if (c.status === "GRADED") return <span className="pill pill-live">{t("Awaiting review")}</span>;
   return (
     <span className="muted">
-      Reviewed · {c.agreement === "AGREE" ? "agreed" : `corrected to ${c.correctedGrade}`}
+      {t("Reviewed")} · {c.agreement === "AGREE" ? t("agreed") : t("corrected to {grade}", { grade: c.correctedGrade })}
     </span>
   );
 }
@@ -236,25 +237,25 @@ export default function Cases() {
     <div className="page stack worklist" style={{ gap: 18 }}>
       <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-end" }}>
         <div className="stack" style={{ gap: 2 }}>
-          <h1 style={{ fontSize: 32, fontWeight: 600, margin: 0 }}>My cases</h1>
+          <h1 style={{ fontSize: 32, fontWeight: 600, margin: 0 }}>{t("My cases")}</h1>
           <div className="muted" style={{ fontSize: 13.5 }}>
-            {!cases ? "Loading…"
+            {!cases ? t("Loading…")
               : filtering
-                ? `${patients.length} of ${allPatients} patient${allPatients === 1 ? "" : "s"} shown`
-                : `${allPatients} patient${allPatients === 1 ? "" : "s"} · ${waiting} awaiting your review`}
+                ? tn(allPatients, "{shown} of {n} patient shown", "{shown} of {n} patients shown", { shown: patients.length })
+                : `${tn(allPatients, "{n} patient", "{n} patients")} · ${t("{n} awaiting your review", { n: waiting })}`}
           </div>
         </div>
-        {cases?.length>0 && <Link className="btn new-link" to="/cases/new">+ New case</Link>}
+        {cases?.length>0 && <Link className="btn new-link" to="/cases/new">+ {t("New case")}</Link>}
       </div>
 
-      {error && <div className="err">{error}</div>}
-      {clearError && <div className="err">{clearError}</div>}
+      {error && <div className="err">{tm(error)}</div>}
+      {clearError && <div className="err">{tm(clearError)}</div>}
 
       {cases && cases.length > 0 && (
         <div className="row filters" style={{ padding: 0, gap: 12, flexWrap: "wrap", alignItems: "center" }}>
           <div className="row grow" style={{ gap: 8, minWidth: 240, position: "relative" }}>
             <label className="label" htmlFor="case-search" style={{ position: "absolute", left: -9999 }}>
-              Search cases
+              {t("Search cases")}
             </label>
             <input
               id="case-search"
@@ -262,32 +263,32 @@ export default function Cases() {
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search patient code, eye, year of birth…"
+              placeholder={t("Search patient code, eye, year of birth…")}
               autoComplete="off"
             />
           </div>
 
-          <div className="seg" role="group" aria-label="Filter by status">
+          <div className="seg" role="group" aria-label={t("Filter by status")}>
             {[["ALL", "All"], ["AWAITING", "Awaiting review"], ["REVIEWED", "Reviewed"], ["ATTENTION", "Needs attention"]]
               .map(([v, label]) => (
                 <button key={v} type="button" aria-pressed={status === v}
                         onClick={() => setStatus(v)} style={{ height: 38, padding: "0 12px" }}>
-                  {label}
+                  {t(label)}
                 </button>
               ))}
           </div>
 
           <label className="row" style={{ gap: 8, fontSize: 13.5, cursor: "pointer", whiteSpace: "nowrap" }}
-                 title="Grade 2 and above — the threshold at which screening guidelines refer a patient on">
+                 title={t("Grade 2 and above: the level at which screening guidelines refer a patient on")}>
             <input type="checkbox" checked={referableOnly}
                    onChange={(e) => setReferableOnly(e.target.checked)} />
-            Referable only
+            {t("Referable only")}
           </label>
 
           {filtering && (
             <button type="button" className="btn btn-ghost" onClick={clear}
                     style={{ height: 38, padding: "0 12px", fontSize: 13 }}>
-              Clear
+              {t("Clear")}
             </button>
           )}
         </div>
@@ -296,12 +297,12 @@ export default function Cases() {
       {selected.size > 0 && (
         <div className="card row" style={{ padding: "10px 14px", gap: 12, alignItems: "center" }}>
           <span style={{ fontSize: 13.5 }}>
-            <strong>{selected.size}</strong> selected
+            {t("{n} selected", { n: selected.size })}
           </span>
           <button type="button" className="btn btn-ghost"
                   onClick={() => setSelected(new Set())} disabled={deleting}
                   style={{ height: 34, padding: "0 12px", fontSize: 13 }}>
-            Clear selection
+            {t("Clear selection")}
           </button>
           <span className="grow" />
 
@@ -309,11 +310,11 @@ export default function Cases() {
             <button type="button" className="btn btn-ghost"
                     disabled={deleting || Boolean(regrading)}
                     onClick={regradeSelected}
-                    title="Runs the model again on the cases whose grading failed. Minutes, not seconds."
+                    title={t("Runs the model again on the cases whose grading failed. This can take minutes.")}
                     style={{ height: 34, padding: "0 14px", fontSize: 13 }}>
               {regrading
-                ? `Re-grading ${regrading.done} of ${regrading.total}…`
-                : `Re-grade ${chosenFailed.length} failed`}
+                ? t("Re-grading {n} of {total}…", { n: regrading.done, total: regrading.total })
+                : t("Re-grade {n} failed", { n: chosenFailed.length })}
             </button>
           )}
 
@@ -321,7 +322,7 @@ export default function Cases() {
                   onClick={() => { setClearError(null); setConfirmDelete(true); }}
                   style={{ height: 34, padding: "0 14px", fontSize: 13,
                            background: "var(--danger)", borderColor: "var(--danger)" }}>
-            {deleting ? "Removing…" : `Delete ${selected.size}`}
+            {deleting ? t("Removing…") : t("Delete {n}", { n: selected.size })}
           </button>
         </div>
       )}
@@ -335,19 +336,19 @@ export default function Cases() {
              onMouseDown={(e) => { if (e.target === e.currentTarget && !deleting) setConfirmDelete(false); }}>
           <div className="modal stack" style={{ gap: 12 }}>
             <h3 id="del-many" className="modal-title">
-              Delete {chosen.length} case{chosen.length === 1 ? "" : "s"}?
+              {tn(chosen.length, "Delete {n} case?", "Delete {n} cases?")}
             </h3>
             <div style={{ fontSize: 13.5, lineHeight: 1.55 }}>
-              The photograph{chosen.length === 1 ? "" : "s"} and the model's
-              grade{chosen.length === 1 ? "" : "s"} go with
-              {chosen.length === 1 ? " it" : " them"}. This cannot be undone.
+              {tn(chosen.length,
+                "The photograph and the model's grade go with it. This cannot be undone.",
+                "The photographs and the model's grades go with them. This cannot be undone.")}
             </div>
 
             {chosenReviewed.length > 0 && (
               <div className="modal-losing">
-                {chosenReviewed.length} of these {chosenReviewed.length === 1 ? "is" : "are"} already
-                reviewed. Deleting {chosenReviewed.length === 1 ? "it" : "them"} also removes the
-                recorded assessment and every earlier amendment of it.
+                {tn(chosenReviewed.length,
+                  "{n} of these is already reviewed. Deleting it also removes the recorded assessment and every earlier amendment.",
+                  "{n} of these are already reviewed. Deleting them also removes the recorded assessments and every earlier amendment.")}
               </div>
             )}
 
@@ -357,9 +358,9 @@ export default function Cases() {
                   <span>{c.patientCode} · {c.eye}</span>
                   <span className="grow" />
                   <span className="muted">
-                    {c.status === "REVIEWED" ? "reviewed" :
-                     c.status === "FAILED" ? "grading failed" :
-                     c.grade == null ? "no grade" : `grade ${c.grade}`}
+                    {c.status === "REVIEWED" ? t("reviewed") :
+                     c.status === "FAILED" ? t("grading failed") :
+                     c.grade == null ? t("no grade") : t("grade {grade}", { grade: c.grade })}
                   </span>
                 </div>
               ))}
@@ -368,10 +369,10 @@ export default function Cases() {
             <div className="row" style={{ gap: 10 }}>
               <button className="btn grow" onClick={deleteSelected} disabled={deleting}
                       style={{ background: "var(--danger)", borderColor: "var(--danger)" }}>
-                {deleting ? "Removing…" : "Delete permanently"}
+                {deleting ? t("Removing…") : t("Delete permanently")}
               </button>
               <button className="btn btn-ghost" onClick={() => setConfirmDelete(false)}
-                      disabled={deleting}>Cancel</button>
+                      disabled={deleting}>{t("Cancel")}</button>
             </div>
           </div>
         </div>
@@ -379,24 +380,24 @@ export default function Cases() {
 
       {cases && cases.length > 0 && patients.length === 0 && (
         <div className="card stack" style={{ padding: 36, alignItems: "center", gap: 8 }}>
-          <div style={{ fontWeight: 600 }}>Nothing matches</div>
+          <div style={{ fontWeight: 600 }}>{t("Nothing matches")}</div>
           <div className="muted" style={{ fontSize: 13.5 }}>
-            {allPatients} patient{allPatients === 1 ? "" : "s"} in your worklist, none matching these filters.
+            {tn(allPatients, "{n} patient in your worklist, none matching these filters.",
+              "{n} patients in your worklist, none matching these filters.")}
           </div>
           <button type="button" className="btn btn-ghost" onClick={clear} style={{ marginTop: 4 }}>
-            Clear filters
+            {t("Clear filters")}
           </button>
         </div>
       )}
 
       {cases && cases.length === 0 && (
         <div className="card stack" style={{ padding: 40, alignItems: "center", gap: 10 }}>
-          <div style={{ fontWeight: 600 }}>No cases yet</div>
+          <div style={{ fontWeight: 600 }}>{t("No cases yet")}</div>
           <div className="muted" style={{ fontSize: 13.5, textAlign: "center", maxWidth: 380, lineHeight: 1.55 }}>
-            A new account starts empty — you only ever see cases you uploaded
-            yourself. Add a fundus photograph and the model will grade it.
+            {t("A new account starts empty: you only see cases you uploaded yourself. Add a fundus photograph and the model will grade it.")}
           </div>
-          <Link className="btn new-link" to="/cases/new">+ New case</Link>
+          <Link className="btn new-link" to="/cases/new">+ {t("New case")}</Link>
         </div>
       )}
 
@@ -404,7 +405,7 @@ export default function Cases() {
         <div className="card" style={{ overflow: "hidden" }}>
           <table className="table">
             <thead>
-              <tr><th>Patient</th><th>Eye</th><th>Captured</th><th>Model grade</th><th>Status</th><th aria-label="Select" /></tr>
+              <tr><th>{t("Patient")}</th><th>{t("Eye")}</th><th>{t("Captured")}</th><th>{t("Model grade")}</th><th>{t("Status")}</th><th aria-label={t("Select")} /></tr>
             </thead>
             <tbody>
               {shown.map((p) =>
@@ -414,7 +415,7 @@ export default function Cases() {
                       {i === 0 ? (
                         <Link to={`/cases/${c.id}`} onClick={e=>e.stopPropagation()}>{p.patientCode}</Link>
                       ) : (
-                        <Link to={`/cases/${c.id}`} onClick={e=>e.stopPropagation()} aria-label={`Open ${p.patientCode} ${c.eye}`}>Same patient</Link>
+                        <Link to={`/cases/${c.id}`} onClick={e=>e.stopPropagation()} aria-label={t("Open {name}", { name: `${p.patientCode} ${c.eye}` })}>{t("Same patient")}</Link>
                       )}
                     </td>
                     <td>{c.eye}</td>
@@ -422,7 +423,7 @@ export default function Cases() {
                     <td>
                       {c.grade == null ? <span className="muted">—</span> : (
                         <span className="row" style={{ gap: 9 }}>
-                          <strong className="grade-chip" style={{ "--grade": gradeVar(c.grade) }}>{c.grade}</strong> {GRADES[c.grade]}
+                          <strong className="grade-chip" style={{ "--grade": gradeVar(c.grade) }}>{c.grade}</strong> {t(GRADES[c.grade])}
                         </span>
                       )}
                     </td>
@@ -439,7 +440,7 @@ export default function Cases() {
                         checked={selected.has(c.id)}
                         disabled={deleting}
                         onChange={() => toggle(c.id)}
-                        aria-label={`Select ${c.patientCode} ${c.eye}`}
+                        aria-label={t("Select {name}", { name: `${c.patientCode} ${c.eye}` })}
                       />
                     </td>
                   </tr>
@@ -455,7 +456,7 @@ export default function Cases() {
           <button type="button" className="btn btn-ghost" disabled={pageIndex === 0}
                   onClick={() => setPage(pageIndex - 1)}
                   style={{ height: 34, padding: "0 12px", fontSize: 13 }}>
-            ← Previous
+            ← {t("Previous")}
           </button>
           <span className="muted mono" style={{ fontSize: 12.5 }}>
             {pageIndex + 1} / {pages.length}
@@ -463,13 +464,13 @@ export default function Cases() {
           <button type="button" className="btn btn-ghost" disabled={pageIndex >= pages.length - 1}
                   onClick={() => setPage(pageIndex + 1)}
                   style={{ height: 34, padding: "0 12px", fontSize: 13 }}>
-            Next →
+            {t("Next")} →
           </button>
         </div>
       )}
 
       <div className="muted" style={{ fontSize: 12 }}>
-        Each row represents one eye. The referable filter includes grades 2–4 and uses your corrected grade when available.
+        {t("Each row is one eye. The referable filter includes grades 2–4 and uses your corrected grade when available.")}
       </div>
     </div>
   );

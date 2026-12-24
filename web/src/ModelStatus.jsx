@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { CircleCheck, CirclePause, LoaderCircle, TriangleAlert, WifiOff } from "lucide-react";
 import { api } from "./api.js";
+import { t, tm } from "./i18n/index.js";
 
 let snapshot = { state: null, eta: null, total: null, at: 0, note: null, pending: false };
 const subs = new Set();
@@ -85,7 +86,9 @@ function useEta(s) {
   return Math.max(5, Math.round(s.eta - (Date.now() - s.at) / 1000));
 }
 
-const fmt = (sec) => (sec >= 90 ? `${Math.ceil(sec / 60)} min` : `${sec} s`);
+const fmt = (sec) => (sec >= 90
+  ? t("about {n} min left", { n: Math.ceil(sec / 60) })
+  : t("about {n} s left", { n: sec }));
 
 const ICON = {
   ready: CircleCheck,
@@ -123,17 +126,17 @@ export function ModelStatusPanel() {
       <Icon size={22} className={`status-panel-icon${s.state === "starting" ? " spin" : ""}`} aria-hidden="true" />
       <div className="status-panel-body">
         <h2>
-          {title}
-          {eta ? <span className="status-panel-eta"> about {fmt(eta)} left</span> : null}
+          {t(title)}
+          {eta ? <span className="status-panel-eta"> {fmt(eta)}</span> : null}
         </h2>
-        <p>{s.note || body}</p>
+        <p>{s.note ? tm(s.note) : t(body)}</p>
         {pct !== null && (
           <div className="status-progress" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
         )}
       </div>
       {canStart(s.state) && (
         <button type="button" className="btn btn-ghost status-panel-btn" onClick={startModel} disabled={s.pending}>
-          {s.pending ? "Starting…" : s.state === "low_memory" ? "Try again" : "Start AI model"}
+          {s.pending ? t("Starting…") : s.state === "low_memory" ? t("Try again") : t("Start AI model")}
         </button>
       )}
     </div>

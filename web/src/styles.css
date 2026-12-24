@@ -86,7 +86,7 @@ button { font-family: inherit; cursor: pointer; }
   border: 1px solid var(--line-strong); border-radius: 8px;
   font-size: 14px; outline: none;
 }
-textarea.input { height: auto; min-height: 78px; padding: 10px 13px; line-height: 1.5; resize: vertical; }
+textarea.input { font-family: inherit; height: auto; min-height: 78px; padding: 10px 13px; line-height: 1.5; resize: vertical; }
 .label {
   font-family: "IBM Plex Mono", monospace; font-size: 11px;
   letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted);
@@ -613,7 +613,8 @@ body:has(.modal-backdrop) .chatbot-fab { display:none; }
 }
 @media(max-width:680px) {
   .header>.row>span { display:none; }
-  .header>.row { gap:10px!important; }
+  .header>.row { gap:12px!important; }
+  .header .guide-link,.header .btn { white-space:nowrap; }
   .patient-fields,.eye-slots { grid-template-columns:1fr!important; }
   .worklist .filters .seg { display:grid; grid-template-columns:1fr 1fr; width:100%; }
   .worklist .filters .seg button { border:0; }
@@ -628,3 +629,16 @@ body:has(.modal-backdrop) .chatbot-fab { display:none; }
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition:none!important; animation:none!important; scroll-behavior:auto!important; }
 }
+
+/* ------------------------------------------------------ language switch --
+   Takes its colours from the bar it sits in, light or dark. */
+.lang-switch { display:inline-flex; border:1px solid color-mix(in srgb,currentColor 32%,transparent); border-radius:999px; padding:2px; color:var(--muted); }
+.lang-switch button { min-width:34px; height:30px; padding:0 8px; border:0; border-radius:999px; background:none; color:inherit; font-size:12.5px; font-weight:600; line-height:1; }
+.lang-switch button:hover { color:var(--accent); }
+.lang-switch button[aria-pressed=true] { background:var(--accent); color:#fff; }
+@media(max-width:480px) {
+  .header .logo-text { display:none; } /* the eye mark stays as the home link */
+}
+p,li,dd,td { text-wrap:pretty; }
+.navbar-transparent .lang-switch { color:rgba(255,255,255,.85); }
+.navbar-transparent .lang-switch button:hover:not([aria-pressed=true]) { color:#fff; }

@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Fundus, readSample, useSamples } from "../guide/samples.jsx";
+import { locale, t } from "../i18n/index.js";
 
 const SCALE = ["No DR", "Mild", "Moderate", "Severe", "PDR"];
 
 // Illustrative only — no real patient data appears on the public page.
 const ROWS = [
-  { id: "VN-0505", eye: "OD", date: "Aug 26", grade: "No DR", status: "Reviewed" },
-  { id: "VN-0290", eye: "OS", date: "Aug 25", grade: "Severe", status: "Awaiting review" },
-  { id: "VN-0161", eye: "OD", date: "Aug 24", grade: "Mild", status: "Reviewed" },
+  { id: "VN-0505", eye: "OD", date: "2026-08-26", grade: "No DR", status: "Reviewed" },
+  { id: "VN-0290", eye: "OS", date: "2026-08-25", grade: "Severe", status: "Awaiting review" },
+  { id: "VN-0161", eye: "OD", date: "2026-08-24", grade: "Mild", status: "Reviewed" },
 ];
 
 const FEATURES = [
@@ -24,7 +25,7 @@ const FEATURES = [
           {SCALE.map((step, i) => (
             <div className={`scale-step ${i === sample.grade ? "scale-step-active" : ""}`} key={step}>
               <span className="scale-dot" />
-              <span>{step}</span>
+              <span>{t(step)}</span>
             </div>
           ))}
         </div>
@@ -37,13 +38,13 @@ const FEATURES = [
     render: ({ sample, marks, key }) => (
       <div className="mock mock-split">
         <div>
-          <span className="mock-caption">Original Fundus</span>
+          <span className="mock-caption">{t("Original Fundus")}</span>
           <div className="mock-pane">
             <Fundus sample={sample} />
           </div>
         </div>
         <div>
-          <span className="mock-caption">Detected Lesions</span>
+          <span className="mock-caption">{t("Detected Lesions")}</span>
           <div className="mock-pane">
             <Fundus sample={sample} marks={marks} />
           </div>
@@ -53,12 +54,12 @@ const FEATURES = [
   },
   {
     title: "Key Findings First",
-    text: "The case opens on the marks that support the suggested ICDR grade. One click on All lesions brings back everything else the detector found.",
+    text: "The case opens on the marks that support the suggested grade. One click on All lesions brings back everything else the detector found.",
     render: ({ sample, marks, key }) => (
       <div className="mock mock-xai">
         <div className="mock-tabs">
-          <span className="mock-tab mock-tab-active">Key findings · {key.length}</span>
-          <span className="mock-tab">All lesions · {marks.length}</span>
+          <span className="mock-tab mock-tab-active">{t("Key findings")} · {key.length}</span>
+          <span className="mock-tab">{t("All lesions")} · {marks.length}</span>
         </div>
         <div className="mock-pane mock-pane-tall">
           <Fundus sample={sample} marks={key} />
@@ -72,18 +73,18 @@ const FEATURES = [
     render: ({ sample, marks, key }) => (
       <div className="mock mock-table">
         <div className="mini-row mini-head">
-          <span>Patient</span><span>Eye</span><span>Captured</span>
-          <span>AI grade</span><span>Status</span>
+          <span>{t("Patient")}</span><span>{t("Eye")}</span><span>{t("Captured")}</span>
+          <span>{t("AI grade")}</span><span>{t("Status")}</span>
         </div>
         {ROWS.map((row) => (
           <div className="mini-row" key={row.id}>
             <span className="mono">{row.id}</span>
             <span>{row.eye}</span>
-            <span>{row.date}</span>
-            <span>{row.grade}</span>
+            <span>{new Date(row.date).toLocaleDateString(locale(), { day: "2-digit", month: "short" })}</span>
+            <span>{t(row.grade)}</span>
             <span>
               <em className={`chip ${row.status === "Reviewed" ? "chip-ok" : "chip-warn"}`}>
-                {row.status}
+                {t(row.status)}
               </em>
             </span>
           </div>
@@ -110,10 +111,10 @@ export default function Features() {
   }, [index, hover]);
 
   return (
-    <section className="section section-alt" id="features">
+    <section className="section" id="features">
       <div className="container">
-        <span className="eyebrow">Features</span>
-        <h2 className="h2">Built Around Clinician Review</h2>
+        <span className="eyebrow">{t("Features")}</span>
+        <h2 className="h2">{t("Built Around Clinician Review")}</h2>
 
         <div className="carousel card"
              onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
@@ -123,26 +124,26 @@ export default function Features() {
             <span className="feature-index">
               0{index + 1} <em>/ 0{FEATURES.length}</em>
             </span>
-            <h3 className="h3">{feature.title}</h3>
-            <p>{feature.text}</p>
+            <h3 className="h3">{t(feature.title)}</h3>
+            <p>{t(feature.text)}</p>
 
             <div className="carousel-controls">
               <button type="button" className="round-btn" onClick={() => go(index - 1)}
-                      aria-label="Previous feature"><ChevronLeft size={18} /></button>
+                      aria-label={t("Previous feature")}><ChevronLeft size={18} /></button>
               <button type="button" className="round-btn" onClick={() => go(index + 1)}
-                      aria-label="Next feature"><ChevronRight size={18} /></button>
+                      aria-label={t("Next feature")}><ChevronRight size={18} /></button>
               <div className="dots">
                 {FEATURES.map((f, i) => (
                   <button key={f.title} type="button"
                           className={`dot ${i === index ? "dot-active" : ""}`}
                           onClick={() => setIndex(i)}
-                          aria-label={`Show feature ${i + 1}`} />
+                          aria-label={t("Show feature {n}", { n: i + 1 })} />
                 ))}
               </div>
             </div>
           </div>
         </div>
-        <p className="photo-credit">Photograph: IDRiD (Porwal et al., 2018), CC BY 4.0.</p>
+        <p className="photo-credit">{t("Photograph: IDRiD (Porwal et al., 2018), CC BY 4.0.")}</p>
       </div>
     </section>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { REVIEW_TYPES, keyFindings } from "../lesionReview.js";
+import { t } from "../i18n/index.js";
 
 export const colours = Object.fromEntries(
   REVIEW_TYPES.map((t) => [t.key, t.color]),
@@ -46,7 +47,7 @@ export function Fundus({ sample, marks = [] }) {
       className="fundus"
       viewBox={`${(width - height) / 2} 0 ${height} ${height}`}
       role="img"
-      aria-label={`Sample fundus photograph, ICDR grade ${grade}, ${marks.length} marks shown`}
+      aria-label={t("Sample fundus photograph, grade {grade}, {n} marks shown", { grade, n: marks.length })}
     >
       <image href={image} width={width} height={height} />
       {marks.map(({ id, key, polygon }) => (

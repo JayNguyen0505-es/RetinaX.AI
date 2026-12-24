@@ -154,7 +154,9 @@ export function keyFindings({grade, marks, lesions, size}) {
       || polygonArea(b)-polygonArea(a))[0];
     if(best) ids.add(best.id);
   }
-  let basis='defining', headline='', detail='';
+  // Each note is [template, values], so the page can show it in either language.
+  let basis='defining', headline='';
+  const notes=[], note=(text,values)=>notes.push([text,values]);
   switch(grade) {
     case 4:
       if(NV.length) {
@@ -164,7 +166,7 @@ export function keyFindings({grade, marks, lesions, size}) {
         basis='supporting';
         headline='No neovascularisation located';
         [IRMA,HE,SE,EX,MA].forEach(example);
-        detail='The model graded this eye 4, but no neovascularisation was located. Check the disc, the arcades and for preretinal or vitreous haemorrhage yourself.';
+        note('The model graded this eye 4, but no neovascularisation was located. Check the disc, the arcades and for preretinal or vitreous haemorrhage yourself.');
       }
       break;
     case 3:
@@ -175,25 +177,25 @@ export function keyFindings({grade, marks, lesions, size}) {
         basis='supporting';
         headline='The marks do not meet 4-2-1';
       }
-      detail='Venous beading is not assessed by this software.';
+      note('Venous beading is not assessed by this software.');
       break;
     case 2:
       include(HE);
       [EX,SE].forEach(example);
       headline=HE.length?'Haemorrhages by quadrant':EX.length || SE.length?'Exudates':'No haemorrhages or exudates located';
       if(!HE.length && !EX.length && !SE.length) basis='none';
-      detail=MA.length+' microaneurysm'+(MA.length===1?'':'s')+' marked.';
+      if(MA.length) note(MA.length===1?'{n} microaneurysm marked.':'{n} microaneurysms marked.',{n:MA.length});
       break;
     case 1:
       include(MA);
       headline=MA.length?'Microaneurysms':'No microaneurysms located';
       if(!MA.length) basis='none';
-      if(active.length>MA.length) detail='Other lesion types were also found.';
+      if(active.length>MA.length) note('Other lesion types were also found.');
       break;
     case 0:
       basis='none';
       headline='No diabetic retinopathy found by the model.';
-      if(active.length) detail=active.length+' mark'+(active.length===1?' is':'s are')+' available in All lesions.';
+      if(active.length) note(active.length===1?'{n} mark is available in All lesions.':'{n} marks are available in All lesions.',{n:active.length});
       break;
     default:
       basis='none';
@@ -202,9 +204,10 @@ export function keyFindings({grade, marks, lesions, size}) {
   }
   const rule=NV.length?4:extensive || IRMA.length?3:HE.length || EX.length || SE.length?2:MA.length?1:0;
   if(grade!=null && grade!==rule && basis!=='supporting') {
-    detail=(detail+' The lesion rule differs from the model grade.').trim();
+    note('The lesion rule differs from the model grade.');
   }
+  const detail=notes.map(([text,values])=>text.replace('{n}',values?.n)).join(' ');
   const hiddenByType={};
   for(const m of marks) if(!ids.has(m.id)) hiddenByType[m.key]=(hiddenByType[m.key]||0)+1;
-  return {ids,basis,headline,detail,quadrants,shown:ids.size,total:marks.length,hiddenByType,notAssessed};
+  return {ids,basis,headline,detail,notes,quadrants,shown:ids.size,total:marks.length,hiddenByType,notAssessed};
 }

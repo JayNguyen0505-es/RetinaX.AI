@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 import { colours, Fundus, readSample, useSamples } from "./samples.jsx";
+import { decimal, t } from "../i18n/index.js";
 
 const GRADES = ["No DR", "Mild NPDR", "Moderate NPDR", "Severe NPDR", "Proliferative DR"];
 const VIEWS = ["Original", "Key findings", "All lesions"];
@@ -34,7 +35,7 @@ function Samples() {
     return (
       <div className="modal-page">
         <p role="status">
-          {data === null ? "The sample photographs could not be loaded." : "Loading samples…"}
+          {data === null ? t("The sample photographs could not be loaded.") : t("Loading samples…")}
         </p>
       </div>
     );
@@ -51,7 +52,7 @@ function Samples() {
             type="button"
             className={`modal-thumb ${i === index ? "modal-thumb-active" : ""}`}
             aria-pressed={i === index}
-            aria-label={`Sample with grade ${item.grade}, ${GRADES[item.grade]}`}
+            aria-label={t("Sample with grade {grade}, {name}", { grade: item.grade, name: t(GRADES[item.grade]) })}
             onClick={() => setIndex(i)}
           >
             <Fundus sample={item} />
@@ -73,26 +74,26 @@ function Samples() {
               aria-pressed={view === i}
               onClick={() => setView(i)}
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
         <p className="modal-caption">
           {view === 0
-            ? "Original fundus photograph"
-            : `Showing ${shown.length} of ${marks.length} marks`}
+            ? t("Original fundus photograph")
+            : t("Showing {n} of {total} marks", { n: shown.length, total: marks.length })}
         </p>
       </div>
 
       <aside className="modal-panel" aria-live="polite">
-        <p className="panel-title">AI Screening Result</p>
+        <p className="panel-title">{t("AI Screening Result")}</p>
         <div className={`grade-block ${sample.grade === 0 ? "grade-block-0" : ""}`}>
-          <span className="grade-sub">Diabetic Retinopathy</span>
-          <p className="grade-name">{GRADES[sample.grade]}</p>
-          <span className="grade-sub">ICDR grade {sample.grade}</span>
+          <span className="grade-sub">{t("Diabetic Retinopathy")}</span>
+          <p className="grade-name">{t(GRADES[sample.grade])}</p>
+          <span className="grade-sub">{t("Grade {grade}", { grade: sample.grade })}</span>
           <div className="score-row">
-            <span className="score-val">{score.toFixed(2)}</span>
-            <span className="score-lab">Severity score</span>
+            <span className="score-val">{decimal(score, 2)}</span>
+            <span className="score-lab">{t("Severity score")}</span>
           </div>
         </div>
         <div className="scale">
@@ -100,13 +101,15 @@ function Samples() {
             <span className="scale-marker" style={{ left: `${(score / 4) * 100}%` }} />
           </div>
           <div className="scale-ticks">
-            {["No DR", "Mild", "Moderate", "Severe", "PDR"].map((t) => (
-              <span className="scale-tick" key={t}>{t}</span>
+            {["No DR", "Mild", "Moderate", "Severe", "PDR"].map((step) => (
+              <span className="scale-tick" key={step}>{t(step)}</span>
             ))}
           </div>
         </div>
-        <p className="weight-label">{findings.headline}</p>
-        {findings.detail && <p className="modal-focus">{findings.detail}</p>}
+        <p className="weight-label">{t(findings.headline)}</p>
+        {findings.notes.length > 0 && (
+          <p className="modal-focus">{findings.notes.map(([text, values]) => t(text, values)).join(" ")}</p>
+        )}
         {shown.length > 0 && (
           <p className="modal-legend">
             {Object.entries(colours).map(([type, color]) => {
@@ -118,17 +121,35 @@ function Samples() {
           </p>
         )}
         <p className="proto-note">
-          Photograph: IDRiD (Porwal et al., 2018), CC BY 4.0. Its expert grade is{" "}
-          {sample.expertGrade}. Marks and grade are real model output.
+          {t("Photograph: IDRiD (Porwal et al., 2018), CC BY 4.0. Its expert grade is {grade}. Marks and grade are real model output.",
+            { grade: sample.expertGrade })}
         </p>
       </aside>
     </div>
   );
 }
 
+const Table = ({ head, rows }) => (
+  <table>
+    <thead><tr>{head.map((h) => <th key={h}>{t(h)}</th>)}</tr></thead>
+    <tbody>
+      {rows.map(([name, ...cells]) => (
+        <tr key={name}>
+          <th scope="row">{name}</th>
+          {cells.map((cell, i) => <td key={cell} data-label={t(head[i + 1])}>{t(cell)}</td>)}
+        </tr>
+      ))}
+    </tbody>
+  </table>
+);
+const Topic = ({ title, children }) => (
+  <><h3 className="h3">{t(title)}</h3><p>{t(children)}</p></>
+);
+
+// Functions, not elements: each one reads the language when it is shown.
 const CHAPTERS = [
-  ["samples", "Sample cases", <Samples />],
-  ["start", "Your first case", (
+  ["samples", "Sample cases", () => <Samples />],
+  ["start", "Your first case", () => (
     <div className="modal-page">
       <ol className="modal-steps">
         {[
@@ -136,66 +157,46 @@ const CHAPTERS = [
           ["Choose the eye", "Add a photograph for the right eye, the left eye or both. Each eye is graded separately."],
           ["Read the result", "Compare the grade and the marks with your own examination, then record your assessment."],
         ].map(([title, text], i) => (
-          <li key={title}><b>0{i + 1}</b><h3 className="h3">{title}</h3><p>{text}</p></li>
+          <li key={title}><b>0{i + 1}</b><Topic title={title}>{text}</Topic></li>
         ))}
       </ol>
-      <p>Use a colour fundus photograph centred on the retina, in JPEG or PNG, up to 12 MB.</p>
+      <p>{t("Use a colour fundus photograph centred on the retina, in JPEG or PNG, up to 12 MB.")}</p>
     </div>
   )],
-  ["grades", "ICDR grades", (
+  ["grades", "Grading scale", () => (
     <div className="modal-page">
-      <table>
-        <thead><tr><th>Grade</th><th>ICDR definition</th><th>Shown in Key findings</th></tr></thead>
-        <tbody>
-          {CRITERIA.map(([definition, marks], i) => (
-            <tr key={i}><th scope="row">{i} · {GRADES[i]}</th><td>{definition}</td><td>{marks}</td></tr>
-          ))}
-        </tbody>
-      </table>
-      <p>The software does not assess venous beading or vitreous and preretinal haemorrhage. Check these yourself.</p>
+      <Topic title="Which scale is used?">
+        RetinaX.ai grades with the International Clinical Diabetic Retinopathy (ICDR) severity scale (Wilkinson et al., Ophthalmology, 2003). It has five grades, from 0 to 4. A higher grade means more severe disease.
+      </Topic>
+      <Table head={["Grade", "ICDR definition", "Shown in Key findings"]}
+             rows={CRITERIA.map((cells, i) => [`${i} · ${t(GRADES[i])}`, ...cells])} />
+      <p>{t("The worklist calls grade 2 and above referable. The software does not assess venous beading or vitreous and preretinal haemorrhage. Check these yourself.")}</p>
     </div>
   )],
-  ["marks", "Reviewing marks", (
+  ["marks", "Reviewing marks", () => (
     <div className="modal-page">
-      <p>
-        Select a mark to confirm it, reject it or change its type. If the detector
-        missed something, choose Add lesion, pick the type and click the spot.
-      </p>
-      <table>
-        <thead><tr><th>Key</th><th>Action</th></tr></thead>
-        <tbody>
-          {SHORTCUTS.map(([keys, action]) => (
-            <tr key={keys}><th scope="row">{keys}</th><td>{action}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      <p>{t("Select a mark to confirm it, reject it or change its type. If the detector missed something, open All lesions, choose Add lesion, pick the type and click the spot.")}</p>
+      <Table head={["Key", "Action"]} rows={SHORTCUTS.map(([keys, action]) => [t(keys), action])} />
     </div>
   )],
-  ["assessment", "Your assessment", (
+  ["assessment", "Your assessment", () => (
     <div className="modal-page">
-      <h3 className="h3">You agree</h3>
-      <p>Choose Agree, then save. The case moves to Reviewed.</p>
-      <h3 className="h3">You disagree</h3>
-      <p>Choose the correct ICDR grade and write your reason. The AI grade stays on record next to yours.</p>
-      <h3 className="h3">The marks and the grade do not match</h3>
-      <p>
-        This can happen, because one model grades the photograph and another marks
-        the lesions. Rejecting a mark updates the counts but never changes the AI
-        grade. Go by what you see in the photograph.
-      </p>
+      <Topic title="You agree">Choose Agree, then save. The case moves to Reviewed.</Topic>
+      <Topic title="You disagree">Choose the correct grade and write your reason. The AI grade stays on record next to yours.</Topic>
+      <Topic title="The marks and the grade do not match">
+        This can happen, because one model grades the photograph and another marks the lesions. Rejecting a mark updates the counts but never changes the AI grade. Go by what you see in the photograph.
+      </Topic>
     </div>
   )],
-  ["limits", "Limits", (
+  ["limits", "Limits", () => (
     <div className="modal-page">
-      <h3 className="h3">A research prototype, not a medical device</h3>
-      <p>It can miss lesions or mark normal structures. Grade 0 does not rule out disease.</p>
-      <h3 className="h3">Always check yourself</h3>
-      <p>
-        Look at the whole photograph, including areas without marks. Look for
-        neovascularisation, venous beading and vitreous or preretinal haemorrhage.
-      </p>
-      <h3 className="h3">Poor photographs</h3>
-      <p>If the photograph is blurred or cut off, or the result conflicts with your examination, take a better one before grading.</p>
+      <Topic title="A research prototype, not a medical device">It can miss lesions or mark normal structures. Grade 0 does not rule out disease.</Topic>
+      <Topic title="Always check yourself">
+        Look at the whole photograph, including areas without marks. Look for neovascularisation, venous beading and vitreous or preretinal haemorrhage.
+      </Topic>
+      <Topic title="Poor photographs">
+        If the photograph is blurred or cut off, or the result conflicts with your examination, take a better one before grading.
+      </Topic>
     </div>
   )],
 ];
@@ -249,10 +250,10 @@ export default function GuideModal() {
     >
       <header className="modal-head">
         <div>
-          <h2 className="modal-title" id="guide-title">RetinaX.ai Guide</h2>
-          <p className="modal-sub">Pick a retinal sample, or read how to review a case.</p>
+          <h2 className="modal-title" id="guide-title">{t("RetinaX.ai Guide")}</h2>
+          <p className="modal-sub">{t("Pick a retinal sample, or read how to review a case.")}</p>
         </div>
-        <button type="button" className="modal-close" onClick={close} aria-label="Close guide">
+        <button type="button" className="modal-close" onClick={close} aria-label={t("Close guide")}>
           <X size={18} />
         </button>
       </header>
@@ -267,26 +268,26 @@ export default function GuideModal() {
               aria-pressed={i === chapter}
               onClick={() => go(i)}
             >
-              {title}
+              {t(title)}
             </button>
           ))}
         </div>
       </div>
 
-      <div key={chapter}>{CHAPTERS[chapter][2]}</div>
+      <div key={chapter}>{CHAPTERS[chapter][2]()}</div>
 
       <footer className="modal-foot">
         <button type="button" className="btn btn-outline btn-sm" disabled={chapter === 0}
                 onClick={() => go(chapter - 1)}>
-          <ArrowLeft size={16} /> Previous
+          <ArrowLeft size={16} /> {t("Previous")}
         </button>
         <span>{chapter + 1} / {CHAPTERS.length}</span>
         {chapter < CHAPTERS.length - 1 ? (
           <button type="button" className="btn btn-retina btn-sm" onClick={() => go(chapter + 1)}>
-            Next <ArrowRight size={16} />
+            {t("Next")} <ArrowRight size={16} />
           </button>
         ) : (
-          <button type="button" className="btn btn-retina btn-sm" onClick={close}>Done</button>
+          <button type="button" className="btn btn-retina btn-sm" onClick={close}>{t("Done")}</button>
         )}
       </footer>
     </dialog>

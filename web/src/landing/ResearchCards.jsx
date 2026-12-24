@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { decimal, t } from "../i18n/index.js";
 
 const STATS = [
   { label: "Messidor-2 QWK", value: 0.872,
     note: "1,744 photographs, no Messidor-2 labels used in training" },
   { label: "MAPLES-DR QWK", value: 0.818,
-    note: "198 photographs, adapted with 80 local labels" },
+    note: "198 photographs, adapted with 80 local labels (0.830 with all labels)" },
   { label: "MESSIDOR QWK", value: 0.903,
     note: "963 photographs, adapted with 80 local labels" },
   { label: "Proposed method", text: "ProtoAdapt",
@@ -34,8 +35,8 @@ function CountUp({ target, start }) {
   }, [start, target]);
   return (
     <>
-      <span aria-hidden="true">{display.toFixed(3)}</span>
-      <span className="sr-only">{target.toFixed(3)}</span>
+      <span aria-hidden="true">{decimal(display, 3)}</span>
+      <span className="sr-only">{decimal(target, 3)}</span>
     </>
   );
 }
@@ -61,23 +62,20 @@ export default function ResearchCards() {
   return (
     <section className="section section-alt" id="research">
       <div className="container">
-        <span className="eyebrow">Research</span>
-        <h2 className="h2">Evaluated on Public Benchmarks</h2>
+        <span className="eyebrow">{t("Research")}</span>
+        <h2 className="h2">{t("Evaluated on Public Benchmarks")}</h2>
         <p className="section-lead">
-          Results of the research system in our manuscript, on public datasets.
-          They are not clinical validation, and this demo currently runs an
-          earlier grading model. QWK measures agreement with expert grades; 1 is
-          perfect.
+          {t("Results of the research system in our manuscript, on public datasets. They are not clinical validation, and this demo currently runs an earlier grading model. QWK measures agreement with expert grades; 1 is perfect.")}
         </p>
 
         <div className="stat-row" ref={ref}>
           {STATS.map((stat) => (
             <div className="card stat-card" key={stat.label}>
-              <span className="stat-label">{stat.label}</span>
+              <span className="stat-label">{t(stat.label)}</span>
               <strong className="stat-value">
                 {stat.text ?? <CountUp target={stat.value} start={visible} />}
               </strong>
-              <span className="stat-note">{stat.note}</span>
+              <span className="stat-note">{t(stat.note)}</span>
             </div>
           ))}
         </div>

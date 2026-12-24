@@ -8,8 +8,12 @@ import Cases from "./pages/Cases.jsx";
 import NewCase from "./pages/NewCase.jsx";
 import CaseDetail from "./pages/CaseDetail.jsx";
 import ChatbotPopup from "./ChatbotPopup.jsx";
+import LangSwitch from "./i18n/LangSwitch.jsx";
+import { t, useLang } from "./i18n/index.js";
+import { LEAVE_MESSAGE } from "./useLeaveGuard.js";
 
 export default function App() {
+    useLang(); // a language change renders the whole app again
     const [me, setMe] = useState(undefined); // undefined = still checking
     const [newCaseDirty, setNewCaseDirty] = useState(false);
     const [caseDirty, setCaseDirty] = useState(false);
@@ -67,7 +71,7 @@ export default function App() {
                              RetinaX<span className="logo-dot">.</span>ai
                     </span>
                 </div>
-                <div className="muted">Preparing your worklist…</div>
+                <div className="muted">{t("Preparing your worklist…")}</div>
             </div>
         );
     }
@@ -94,7 +98,7 @@ export default function App() {
     }
 
     async function signOut() {
-        if (caseDirty && !window.confirm("You have unsaved changes. Signing out will discard them. Continue?")) return;
+        if (caseDirty && !window.confirm(t("You have unsaved changes. Signing out will discard them. Continue?"))) return;
         await api.logout();
         setMe(null);
         navigate("/");
@@ -103,7 +107,7 @@ export default function App() {
     function goToLanding(e) {
         if (!newCaseDirty && !caseDirty) return;
         e.preventDefault();
-        if (window.confirm("You have unsaved changes. Leaving this page will discard them. Continue?")) {
+        if (window.confirm(t(LEAVE_MESSAGE))) {
             navigate("/");
         }
     }
@@ -111,7 +115,7 @@ export default function App() {
     return (
         <>
             <header className="header">
-                <Link to="/" className="brand" aria-label="RetinX.ai home" onClick={goToLanding}>
+                <Link to="/" className="brand" aria-label={t("RetinaX.ai home")} onClick={goToLanding}>
                     <span className="logo-mark" aria-hidden="true">
                             <Eye size={20} />
                     </span>
@@ -119,13 +123,14 @@ export default function App() {
                             RetinaX<span className="logo-dot">.</span>ai
                     </span>
                 </Link>
-                <div className="row" style={{ gap: 14 }}>
+                <div className="row" style={{ gap: 16 }}>
                     <Link className="guide-link" to="/guide" state={{ inside: true }} onClick={e=>{
-                        if ((newCaseDirty || caseDirty) && !window.confirm("You have unsaved changes. Leaving this page will discard them. Continue?")) e.preventDefault();
-                    }}>Guide</Link>
+                        if ((newCaseDirty || caseDirty) && !window.confirm(t(LEAVE_MESSAGE))) e.preventDefault();
+                    }}>{t("Guide")}</Link>
+                    <LangSwitch />
                     <span style={{ fontSize: 13.5 }}>{me.fullName}</span>
                     <button className="btn btn-ghost" style={{ height: 36, padding: "0 12px", fontSize: 13 }} onClick={signOut}>
-                        Sign out
+                        {t("Sign out")}
                     </button>
                 </div>
             </header>

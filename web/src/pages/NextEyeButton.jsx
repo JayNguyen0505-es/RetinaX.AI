@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api.js";
+import { LEAVE_MESSAGE } from "../useLeaveGuard.js";
+import { t } from "../i18n/index.js";
 
 // Jump to the same patient's other eye without going back to My cases.
 // Styled as a plain orange link, exactly like "← My cases" next to the code.
@@ -28,8 +30,7 @@ export default function NextEyeButton({ dirty = false }) {
   if (!other) return null;
 
   function confirmLeave(e) {
-    if (dirty && !window.confirm(
-      "You have unsaved changes. Leaving this page will discard them. Continue?")) {
+    if (dirty && !window.confirm(t(LEAVE_MESSAGE))) {
       e.preventDefault();
     }
   }
@@ -40,7 +41,7 @@ export default function NextEyeButton({ dirty = false }) {
       onClick={confirmLeave}
       style={{ fontSize: 16, color: "var(--accent)", fontWeight: 600 }}
     >
-      Next eye: {other.eye === "OD" ? "Right (OD)" : "Left (OS)"} →
+      {other.eye === "OD" ? t("Next eye: right (OD)") : t("Next eye: left (OS)")} →
     </Link>
   );
 }

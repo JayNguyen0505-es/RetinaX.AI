@@ -6,7 +6,12 @@ const root=resolve(process.env.RX_ARTIFACT_DIR);
 const origin=process.env.RX_URL || 'http://127.0.0.1:5283';
 const b=await browser(),checks=[];
 const check=async(name,expression)=>{await b.eventually(()=>b.evaluate(expression));checks.push(name);await writeFile(resolve(root,'verification/contest-progress.json'),JSON.stringify(checks));};
-const button=async text=>b.evaluate(`(()=>{const e=[...document.querySelectorAll('button')].find(e=>e.textContent.trim()===${JSON.stringify(text)});if(!e)throw Error('Missing button: '+${JSON.stringify(text)});if(e.disabled)throw Error('Disabled button: '+${JSON.stringify(text)});e.click();})()`);
+const button=async text=>{
+  const find=`[...document.querySelectorAll('button')].find(e=>e.textContent.trim()===${JSON.stringify(text)})`;
+  // A button is briefly disabled while its request is running.
+  await b.eventually(()=>b.evaluate(`${find}?.disabled===false`));
+  await b.evaluate(`${find}.click()`);
+};
 const select=async(selector,value)=>b.evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
 const point=async(x,y)=>b.evaluate(`(()=>{const p=new DOMPoint(${x},${y}).matrixTransform(document.querySelector('.lr-canvas').getScreenCTM());return {x:p.x,y:p.y}})()`);
 async function stroke(type='mouse',a=[100,120],z=[160,160]) {
@@ -29,16 +34,17 @@ try {
   await fetch(origin+'/__fixture/reset',{method:'POST'});
   await b.viewport(1600,1100);await b.navigate();
   await check('grade 2 opens with two haemorrhages and one exudate', "document.querySelectorAll('[data-mark-id]').length===3 && document.body.textContent.includes('Showing 3 of 5 marks') && !document.querySelector('.lr-more').open");
+  await check('Key findings hides the lesion review and All lesions replaces the findings',"document.querySelector('.lr-findings') && !document.querySelector('.lr-review-column')");
   await b.key('h');
   await check('hidden marks have no hit areas', "document.querySelector('.lr-hidden') && !document.querySelector('.lr-hit')");
   await button('Show');
   await b.key('n');
   await check('next reveals hidden MA in All lesions', "document.querySelector('#lr-mark-MA-0.is-selected') && document.querySelector('.lr-live-notice').textContent.includes('All lesions')");
   await button('Key findings');
-  await check('switching views retains selection and zoom', "document.querySelector('.lr-popover') && document.querySelector('.lr-navigation output').textContent==='200%'");
+  await check('switching views retains selection and zoom', "document.querySelector('.lr-popover') && document.querySelector('.lr-zoom output').textContent==='200%'");
   await button('All lesions');
   await b.click('[aria-label="Close lesion popover"]');
-  await button('Fit image');
+  await b.click('[aria-label="Fit image"]');
   await b.click('.lr-more > summary');
   await check('contest capability exposes brush, feedback and administrator panel',"document.body.textContent.includes('Stroke polarity') && document.body.textContent.includes('Model versions · Administrator')");
   await b.capture('03-after-contest-workspace');
@@ -50,9 +56,9 @@ try {
   await check('Next unreviewed selects a prioritized uncertain region',"document.querySelector('.lr-uncertainty-queue button[aria-pressed=true]')!==null");
   await button('Mark uncertain region reviewed');
   await check('reviewed uncertainty is visibly recorded',"document.querySelector('.lr-uncertainty-queue').textContent.includes('· reviewed')");
-  await button('Undo');
+  await b.click('[aria-label="Undo last lesion edit"]');
   await check('undo includes uncertainty reviews',"!document.querySelector('.lr-uncertainty-queue').textContent.includes('· reviewed')");
-  await button('Redo');
+  await b.click('[aria-label="Redo last lesion edit"]');
   await check('redo restores uncertainty review',"document.querySelector('.lr-uncertainty-queue').textContent.includes('· reviewed')");
   await b.evaluate("[...document.querySelectorAll('.lr-toggle')].find(e=>e.textContent.includes('Uncertainty overlay')).querySelector('input').click()");
   await check('overlay toggle removes the uncertainty layer',"document.querySelectorAll('[data-uncertainty-id]').length===0");
@@ -66,8 +72,8 @@ try {
   await check('pen adds negative HE stroke with a dashed pattern',`${count}===2 && document.querySelector('[data-polarity=negative] polyline').hasAttribute('stroke-dasharray')`);
   await stroke('touch',[300,400],[350,430]);
   await check('touch adds a vector stroke',`${count}===3`);
-  await button('Undo');await check('shared undo removes touch stroke',`${count}===2`);
-  await button('Redo');await check('shared redo restores touch stroke',`${count}===3`);
+  await b.click('[aria-label="Undo last lesion edit"]');await check('shared undo removes touch stroke',`${count}===2`);
+  await b.click('[aria-label="Redo last lesion edit"]');await check('shared redo restores touch stroke',`${count}===3`);
   await button('Brush');await b.evaluate("document.querySelector('.lr-stage').scrollIntoView({block:'center'})");
   const finger1=await point(120,120),finger2=await point(220,220);
   await b.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{...finger1,id:5},{...finger2,id:6}]});
@@ -75,10 +81,10 @@ try {
   await check('two-finger gesture cancels a pending scribble',`${count}===3`);
   await b.click('[aria-label="Zoom in"]');await stroke('mouse',[200,300],[240,340]);
   await check('scribbles retain native coordinates under zoom',`${count}===4 && [...document.querySelectorAll('[data-scribble-id] polyline')].at(-1).getAttribute('points').split(' ')[0].split(',').map(x=>Math.round(Number(x))).join(',')==='200,300'`);
-  await button('Undo');await button('Fit image');
+  await b.click('[aria-label="Undo last lesion edit"]');await b.click('[aria-label="Fit image"]');
   await button('Eraser');await stroke('mouse',[210,205],[250,230]);
   await check('eraser removes the selected-type vector stroke',`${count}===2`);
-  await button('Undo');await check('erasure is one undoable action',`${count}===3`);
+  await b.click('[aria-label="Undo last lesion edit"]');await check('erasure is one undoable action',`${count}===3`);
   await b.evaluate("[...document.querySelectorAll('.lr-toggle')].find(e=>e.textContent.includes('Uncertainty overlay')).querySelector('input').click();document.querySelector('.lr-stage').scrollIntoView({block:'center'})");await b.capture('03b-after-scribbles-uncertainty');
   await button('Export review draft');await b.pause(200);
   const files=await readdir(resolve(root,'verification/downloads-contest'));
@@ -104,7 +110,7 @@ try {
   await button('Validate queued feedback');
   await check('polygon decisions are quarantined pending second review with visible reasons',"document.querySelector('.lr-feedback-list').textContent.includes('quarantined') && document.querySelector('.lr-feedback-list').textContent.includes('needs_second_review')");
   await b.evaluate("document.querySelector('.lr-contest-panel').scrollIntoView({block:'start'})");await b.capture('04-after-feedback-quarantine');
-  await button('Reset review');await button('Fit image');await button('Brush');await select('.lr-type-picker select','MA');await select('.lr-scribble-tools select','negative');await stroke('mouse',[40,40],[65,65]);
+  await button('Reset review');await b.click('[aria-label="Fit image"]');await button('Brush');await select('.lr-type-picker select','MA');await select('.lr-scribble-tools select','negative');await stroke('mouse',[40,40],[65,65]);
   await button('Submit feedback');await check('second feedback queues independently',"document.querySelectorAll('.lr-feedback-list li').length===2 && document.querySelector('.lr-feedback-list').textContent.includes('queued')");
   await button('Validate queued feedback');
   await check('non-conflicting feedback validates',"document.querySelector('.lr-feedback-list').textContent.includes('validated')");

@@ -2,12 +2,13 @@ import { Upload } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { api } from "../api.js";
-import useLeaveGuard from "../useLeaveGuard.js";
+import useLeaveGuard, { LEAVE_MESSAGE } from "../useLeaveGuard.js";
+import { t, tm } from "../i18n/index.js";
 import { ModelStatusPanel, startModel } from "../ModelStatus.jsx";
 
 const EYES = [
-  { key: "OD", label: "Right eye", sub: "OD · oculus dexter" },
-  { key: "OS", label: "Left eye", sub: "OS · oculus sinister" },
+  { key: "OD", label: "Right eye", sub: "OD" },
+  { key: "OS", label: "Left eye", sub: "OS" },
 ];
 
 /**
@@ -139,7 +140,7 @@ export default function NewCase({ onDirtyChange }) {
   function goToCases(e) {
     if (!dirty) return;
     e.preventDefault();
-    if (window.confirm("You have unsaved changes. Leaving this page will discard them. Continue?")) {
+    if (window.confirm(t(LEAVE_MESSAGE))) {
       navigate("/cases");
     }
   }
@@ -147,51 +148,51 @@ export default function NewCase({ onDirtyChange }) {
   return (
     <div className="page stack new-case" style={{ gap: 18, maxWidth: 1040 }}>
       <div className="stack" style={{ gap: 6 }}>
-        <Link to="/cases" className="muted" style={{ fontSize: 16, color: "var(--accent)", fontWeight: 600 }} onClick={goToCases}>← My cases</Link>
-        <h1 style={{ fontSize: 32, fontWeight: 600, margin: 0 }}>New case</h1>
+        <Link to="/cases" className="muted" style={{ fontSize: 16, color: "var(--accent)", fontWeight: 600 }} onClick={goToCases}>← {t("My cases")}</Link>
+        <h1 style={{ fontSize: 32, fontWeight: 600, margin: 0 }}>{t("New case")}</h1>
       </div>
 
 
       <form onSubmit={submit} className="stack" style={{ gap: 18 }}>
         <div className="card stack" style={{ padding: 22, gap: 18 }}>
-          <h2>Patient information</h2>
+          <h2>{t("Patient information")}</h2>
           <div className="patient-fields" style={{ display: "grid", gridTemplateColumns: "1.4fr 1fr 1fr", gap: 14 }}>
             <div className="stack" style={{ gap: 6 }}>
-              <label className="label" htmlFor="pc">Patient code</label>
+              <label className="label" htmlFor="pc">{t("Patient code")}</label>
               <input id="pc" className="input mono" value={form.patientCode} onChange={set("patientCode")}
                      placeholder="VN-0412" required disabled={locked} />
             </div>
             <div className="stack" style={{ gap: 6 }}>
-              <label className="label" htmlFor="by">Birth year</label>
+              <label className="label" htmlFor="by">{t("Year of birth")}</label>
               <input id="by" className="input mono" value={form.birthYear} onChange={set("birthYear")}
                      placeholder="1968" inputMode="numeric" pattern="\d{4}" maxLength={4}
-                     title="Four digits, e.g. 1968" required disabled={locked} />
+                     title={t("Four digits, e.g. 1968")} required disabled={locked} />
             </div>
             <div className="stack" style={{ gap: 6 }}>
-              <label className="label">Sex</label>
-              <div className="seg">
+              <span className="label" id="sex-label">{t("Sex")}</span>
+              <div className="seg" role="group" aria-labelledby="sex-label">
                 {["M", "F"].map((s) => (
                   <button disabled={locked} key={s} type="button" aria-pressed={form.patientSex === s}
-                          onClick={() => setForm({ ...form, patientSex: s })} style={{ flex: 1 }}>{s}</button>
+                          onClick={() => setForm({ ...form, patientSex: s })} style={{ flex: 1 }}>{t(s)}</button>
                 ))}
               </div>
             </div>
           </div>
         </div>
 
-        <div><h2>Fundus photographs</h2><span className="muted">Add one eye or both. Each photograph is graded separately.</span></div>
+        <div><h2>{t("Fundus photographs")}</h2><span className="muted">{t("Add one eye or both. Each photograph is graded separately.")}</span></div>
         <div className="eye-slots" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20 }}>
           {EYES.map(({ key, label, sub }) => (
             <div className="stack" key={key} style={{ gap: 10 }}>
               <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
                 <div className="row" style={{ gap: 9 }}>
-                  <span style={{ fontWeight: 600, fontSize: 14.5 }}>{label}</span>
+                  <span style={{ fontWeight: 600, fontSize: 14.5 }}>{t(label)}</span>
                   <span className="mono muted" style={{ fontSize: 12 }}>{sub}</span>
                 </div>
                 {saved[key]
-                  ? <Link className="linkish" to={`/cases/${saved[key].id}`}>View result</Link>
+                  ? <Link className="linkish" to={`/cases/${saved[key].id}`}>{t("View result")}</Link>
                   : images[key] && !busy && (
-                      <button type="button" className="linkish" onClick={() => clear(key)}>Remove</button>
+                      <button type="button" className="linkish" onClick={() => clear(key)}>{t("Remove")}</button>
                     )}
               </div>
 
@@ -201,57 +202,56 @@ export default function NewCase({ onDirtyChange }) {
                      style={{ padding: 20, gap: 12, alignItems: "center", justifyContent: "center",
                               borderStyle: "dashed", cursor: busy ? "default" : "pointer", minHeight: 260 }}>
                 <input type="file" accept="image/jpeg,image/png" disabled={busy || Boolean(saved[key])}
-                       onChange={e=>{pick(key)(e);e.target.value="";}} aria-label={label} />
+                       onChange={e=>{pick(key)(e);e.target.value="";}} aria-label={t(label)} />
                 {previews[key] ? (
                   <>
-                    <img src={previews[key]} alt={label+" preview"} style={{ maxWidth: 200, maxHeight: 200, borderRadius: "50%" }} />
+                    <img src={previews[key]} alt={t(label)} style={{ maxWidth: 200, maxHeight: 200, borderRadius: "50%" }} />
                     <div className="mono" style={{ fontSize: 12 }}>{images[key].name}</div>
                     {!busy && !saved[key] && (
                       <span style={{ color: "var(--accent)", fontSize: 13 }}>
                         {progress[key] && !["grading", "done"].includes(progress[key])
-                          ? "Use a different photograph"
-                          : "Replace"}
+                          ? t("Use a different photograph")
+                          : t("Replace")}
                       </span>
                     )}
                   </>
                 ) : (
                   <>
-                    <Upload size={28} /><strong>Drop a photograph or <span>browse</span></strong>
-                    <div className="muted" style={{ fontSize: 12.5 }}>JPEG or PNG, up to 12 MB</div>
-
+                    <Upload size={28} /><strong>{t("Drop a photograph or")} <span>{t("browse")}</span></strong>
+                    <div className="muted" style={{ fontSize: 12.5 }}>{t("JPEG or PNG, up to 12 MB")}</div>
                   </>
                 )}
               </label>
 
-              {progress[key] === "grading" && <div className="note">Grading {label.toLowerCase()}…</div>}
-              {progress[key] === "done" && <div className="note">Graded and saved.</div>}
+              {progress[key] === "grading" && <div className="note">{key === "OD" ? t("Grading the right eye…") : t("Grading the left eye…")}</div>}
+              {progress[key] === "done" && <div className="note">{t("Graded and saved.")}</div>}
               {progress[key] && !["grading", "done"].includes(progress[key]) && (
-                <div className="err">{progress[key]}</div>
+                <div className="err">{tm(progress[key])}</div>
               )}
             </div>
           ))}
         </div>
 
         <ModelStatusPanel />
-        {error && <div className="err">{error}</div>}
+        {error && <div className="err">{tm(error)}</div>}
 
         <div className="stack" style={{ gap: 8, alignItems: "center" }}>
           <button className="btn" type="submit" disabled={busy || (chosen.length > 0 && rejected.length === 0)} style={{ minWidth: 260 }}>
             {busy
-              ? "Grading…"
+              ? t("Grading…")
               : rejected.length === 2
-                ? "Upload and grade both eyes"
+                ? t("Upload and grade both eyes")
                 : rejected.length === 1
-                  ? `Upload and grade ${rejected[0].label.toLowerCase()}`
-                  : "Upload and grade"}
+                  ? rejected[0].key === "OD" ? t("Upload and grade the right eye") : t("Upload and grade the left eye")
+                  : t("Upload and grade")}
           </button>
           {savedCases.length > 0 && (
             <button type="button" className="linkish" onClick={() => openResults(savedCases)}>
-              Continue to {savedCases.length === 1 ? "the result" : "the results"} →
+              {savedCases.length === 1 ? t("Continue to the result") : t("Continue to the results")} →
             </button>
           )}
           <div className="muted" style={{ fontSize: 12.5 }}>
-            Each photograph goes to the grading model straight away.
+            {t("Each photograph goes to the grading model straight away.")}
           </div>
         </div>
       </form>

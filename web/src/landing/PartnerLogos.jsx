@@ -1,3 +1,5 @@
+import { t } from "../i18n/index.js";
+
 const PARTNERS = [
   { name: "USTH", src: "/assets/usth-logo.png", href: "https://usth.edu.vn/en/" },
   { name: "Analytics Everywhere Lab", src: "/assets/aelab-logo.png", href: "https://www.cs.unb.ca/~hcao3/" },
@@ -9,7 +11,7 @@ export default function PartnerLogos() {
     <section className="partners">
       <div className="container">
         <div className="partners-box">
-          <p className="partners-title">Research affiliations &amp; support</p>
+          <p className="partners-title">{t("Research affiliations & support")}</p>
           <div className="partners-row">
             {PARTNERS.map((p) => (
               <a key={p.name} className="partner" href={p.href} target="_blank" rel="noopener noreferrer">

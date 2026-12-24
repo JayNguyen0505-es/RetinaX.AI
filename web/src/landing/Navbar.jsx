@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Eye } from "lucide-react";
 import { api } from "../api.js";
+import { t } from "../i18n/index.js";
+import LangSwitch from "../i18n/LangSwitch.jsx";
 
 export const LINKS = [
   { id: "features", label: "Features" },
-  { id: "how-it-works", label: "How It Works" },
   { id: "research", label: "Research" },
 ];
 
@@ -43,7 +44,7 @@ export default function Navbar({ me, onSignOut }) {
   return (
     <header className={`navbar ${scrolled ? "navbar-scrolled" : "navbar-transparent"}`}>
       <div className="container navbar-inner">
-        <Link to="/" className="brand" aria-label="RetinaX.ai home">
+        <Link to="/" className="brand" aria-label={t("RetinaX.ai home")}>
           <span className="brand-mark" aria-hidden="true">
             <Eye size={20} />
           </span>
@@ -52,7 +53,7 @@ export default function Navbar({ me, onSignOut }) {
           </span>
         </Link>
 
-        <nav className="nav-links" aria-label="Main navigation">
+        <nav className="nav-links" aria-label={t("Main navigation")}>
           {LINKS.map((link) => (
             <button
               key={link.id}
@@ -60,24 +61,25 @@ export default function Navbar({ me, onSignOut }) {
               className={`nav-link ${active === link.id ? "nav-link-active" : ""}`}
               onClick={() => goToSection(link.id)}
             >
-              {link.label}
+              {t(link.label)}
             </button>
           ))}
           <Link to="/guide" state={{ inside: true }} className="nav-link">
-            Guide
+            {t("Guide")}
           </Link>
+          <LangSwitch />
           {me ? (
             <>
               <Link to="/cases" className="btn btn-primary btn-sm nav-cta">
-                My cases
+                {t("My cases")}
               </Link>
-              <button type="button" className="btn btn-primary btn-sm nav-cta" onClick={signOut}>
-                Sign out
+              <button type="button" className="btn btn-primary btn-sm nav-cta nav-signout" onClick={signOut}>
+                {t("Sign out")}
               </button>
             </>
           ) : (
             <Link to="/login" className="btn btn-primary btn-sm nav-cta">
-              Sign in
+              {t("Sign in")}
             </Link>
           )}
         </nav>

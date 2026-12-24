@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "../api.js";
+import { t, tm } from "../i18n/index.js";
+import LangSwitch from "../i18n/LangSwitch.jsx";
 
 // One screen, several states. The reset state is entered by a link in the email
 // (/reset?token=...), so it is read from the URL rather than clicked to.
@@ -142,15 +144,18 @@ export default function Login({ onSignedIn }) {
   return (
     <div className="stack" style={{ minHeight: "100vh", alignItems: "center", justifyContent: "center", padding: 22 }}>
       <div className="stack" style={{ width: "100%", maxWidth: 400, gap: 20 }}>
-        <Link to="/" className="linkish" style={{ alignSelf: "flex-start", fontSize: 13 }}>
-          ← Back to RetinaX.ai
-        </Link>
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <Link to="/" className="linkish" style={{ fontSize: 13 }}>
+            ← {t("Back to RetinaX.ai")}
+          </Link>
+          <LangSwitch />
+        </div>
 
         <div className="stack" style={{ gap: 4 }}>
           <div style={{ fontSize: 24, fontWeight: 600, letterSpacing: "-0.5px" }}>
             RetinaX<span style={{ color: "var(--accent)" }}>.ai</span>
           </div>
-          <div className="muted" style={{ fontSize: 13.5 }}>Diabetic retinopathy screening</div>
+          <div className="muted" style={{ fontSize: 13.5 }}>{t("Diabetic retinopathy screening")}</div>
         </div>
 
         {(view === "login" || view === "signup") && (
@@ -158,16 +163,16 @@ export default function Login({ onSignedIn }) {
             <div className="seg" style={{ border: "none", borderRadius: 0,
                                           borderBottom: "1px solid var(--line)" }}>
               <button type="button" style={{ flex: 1, height: 46 }}
-                      aria-pressed={view === "login"} onClick={() => go("login")}>Log in</button>
+                      aria-pressed={view === "login"} onClick={() => go("login")}>{t("Log in")}</button>
               <button type="button" style={{ flex: 1, height: 46 }}
-                      aria-pressed={view === "signup"} onClick={() => go("signup")}>Sign up</button>
+                      aria-pressed={view === "signup"} onClick={() => go("signup")}>{t("Sign up")}</button>
             </div>
 
         {view === "signup" && (
           <form className="stack" style={{ padding: 24, gap: 16 }} onSubmit={submitSignup}>
             <div className="stack" style={{ gap: 6 }}>
-              <label className="label" htmlFor="name">Full name</label>
-              <input id="name" className="input" value={fullName} placeholder="Dr. Nguyen Van A"
+              <label className="label" htmlFor="name">{t("Full name")}</label>
+              <input id="name" className="input" value={fullName} placeholder={t("Dr. Nguyen Van A")}
                      onChange={(e) => setFullName(e.target.value)} autoComplete="name" required />
             </div>
             <div className="stack" style={{ gap: 6 }}>
@@ -176,21 +181,20 @@ export default function Login({ onSignedIn }) {
                      onChange={(e) => setEmail(e.target.value)} autoComplete="username" required />
             </div>
             <div className="stack" style={{ gap: 6 }}>
-              <label className="label" htmlFor="su-password">Password</label>
+              <label className="label" htmlFor="su-password">{t("Password")}</label>
               <input id="su-password" className="input" type="password" value={password}
                      onChange={(e) => setPassword(e.target.value)}
                      autoComplete="new-password" required />
-              <div className="muted" style={{ fontSize: 12 }}>At least 8 characters.</div>
+              <div className="muted" style={{ fontSize: 12 }}>{t("At least 8 characters.")}</div>
             </div>
 
-            {error && <div className="err">{error}</div>}
+            {error && <div className="err">{tm(error)}</div>}
 
             <button className="btn" type="submit" disabled={busy}>
-              {busy ? "Creating your account…" : "Create account"}
+              {busy ? t("Creating your account…") : t("Create account")}
             </button>
             <div className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
-              Your worklist starts empty. Upload a fundus photograph and the
-              model grades it — you only ever see cases you uploaded yourself.
+              {t("A new account starts empty: you only see cases you uploaded yourself. Add a fundus photograph and the model will grade it.")}
             </div>
           </form>
         )}
@@ -205,8 +209,8 @@ export default function Login({ onSignedIn }) {
 
             <div className="stack" style={{ gap: 6 }}>
               <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
-                <label className="label" htmlFor="password">Password</label>
-                <button type="button" className="linkish" onClick={() => go("forgot")}>Forgot password?</button>
+                <label className="label" htmlFor="password">{t("Password")}</label>
+                <button type="button" className="linkish" onClick={() => go("forgot")}>{t("Forgot password?")}</button>
               </div>
               <input id="password" className="input" type="password" value={password}
                      onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
@@ -214,24 +218,24 @@ export default function Login({ onSignedIn }) {
 
             <label className="row" style={{ gap: 9, fontSize: 13.5, cursor: "pointer" }}>
               <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
-              Trust this browser for 30 days
+              {t("Trust this browser for 30 days")}
             </label>
 
-            {error && <div className="err">{error}</div>}
+            {error && <div className="err">{tm(error)}</div>}
             {unconfirmed && (
               <button type="button" className="linkish" disabled={busy} onClick={resend}>
-                Send the confirmation email again
+                {t("Send the confirmation email again")}
               </button>
             )}
-            {note && <div className="note">{note}</div>}
+            {note && <div className="note">{tm(note)}</div>}
 
             <button className="btn" type="submit" disabled={busy}>
-              {busy ? "Signing in…" : "Log in"}
+              {busy ? t("Signing in…") : t("Log in")}
             </button>
 
             <button type="button" className="linkish" style={{ alignSelf: "center", fontSize: 12.5 }}
                     onClick={() => { setEmail(DEMO.email); setPassword(DEMO.password); setError(null); }}>
-              Use the demo account
+              {t("Use the demo account")}
             </button>
           </form>
         )}
@@ -241,9 +245,9 @@ export default function Login({ onSignedIn }) {
         {view === "forgot" && (
           <form className="card stack" style={{ padding: 24, gap: 16 }} onSubmit={submitForgot}>
             <div className="stack" style={{ gap: 5 }}>
-              <div style={{ fontSize: 16, fontWeight: 600 }}>Reset your password</div>
+              <div style={{ fontSize: 16, fontWeight: 600 }}>{t("Reset your password")}</div>
               <div className="muted" style={{ fontSize: 13 }}>
-                We will email you a link that works once and expires in 30 minutes.
+                {t("We will email you a link that works once and expires in 30 minutes.")}
               </div>
             </div>
 
@@ -253,14 +257,14 @@ export default function Login({ onSignedIn }) {
                      onChange={(e) => setEmail(e.target.value)} autoComplete="username" />
             </div>
 
-            {error && <div className="err">{error}</div>}
-            {note && <div className="note">{note}</div>}
+            {error && <div className="err">{tm(error)}</div>}
+            {note && <div className="note">{tm(note)}</div>}
 
             <div className="row" style={{ gap: 10 }}>
               <button className="btn" type="submit" disabled={busy} style={{ flex: 1 }}>
-                {busy ? "Sending…" : "Send reset link"}
+                {busy ? t("Sending…") : t("Send reset link")}
               </button>
-              <button className="btn btn-ghost" type="button" onClick={() => go("login")}>Back</button>
+              <button className="btn btn-ghost" type="button" onClick={() => go("login")}>{t("Back")}</button>
             </div>
           </form>
         )}
@@ -268,7 +272,7 @@ export default function Login({ onSignedIn }) {
         {view === "loginVerify" && (
           <div className="card stack" style={{ padding: 24, gap: 16 }}>
             <div className="stack" style={{ gap: 5 }}>
-              <div style={{ fontSize: 16, fontWeight: 600 }}>Approve this sign-in</div>
+              <div style={{ fontSize: 16, fontWeight: 600 }}>{t("Approve this sign-in")}</div>
               {/* Opened from the emailed link, often in a different browser, so
                   this screen cannot know whether the box was ticked - that choice
                   lives on the verification row, server-side. It used to promise
@@ -276,12 +280,12 @@ export default function Login({ onSignedIn }) {
                   left clear. The heading and the button already say what to do,
                   so this line only has to say why the email arrived. */}
               <div className="muted" style={{ fontSize: 13 }}>
-                A sign-in was requested from a browser we do not recognise.
+                {t("A sign-in was requested from a browser we do not recognise.")}
               </div>
             </div>
-            {error && <div className="err">{error}</div>}
+            {error && <div className="err">{tm(error)}</div>}
             <button className="btn" type="button" disabled={busy} onClick={submitLoginVerify}>
-              {busy ? "Approving…" : "Approve sign-in"}
+              {busy ? t("Approving…") : t("Approve sign-in")}
             </button>
           </div>
         )}
@@ -289,15 +293,14 @@ export default function Login({ onSignedIn }) {
         {view === "emailVerify" && (
           <div className="card stack" style={{ padding: 24, gap: 16 }}>
             <div className="stack" style={{ gap: 5 }}>
-              <div style={{ fontSize: 16, fontWeight: 600 }}>Confirm your address</div>
+              <div style={{ fontSize: 16, fontWeight: 600 }}>{t("Confirm your address")}</div>
               <div className="muted" style={{ fontSize: 13 }}>
-                The last step of signing up. This browser is trusted at the same time,
-                so there is no second email to wait for. Your password does not change.
+                {t("The last step of signing up. This browser is trusted at the same time, so there is no second email to wait for. Your password does not change.")}
               </div>
             </div>
-            {error && <div className="err">{error}</div>}
+            {error && <div className="err">{tm(error)}</div>}
             <button className="btn" type="button" disabled={busy} onClick={submitEmailVerify}>
-              {busy ? "Confirming…" : "Confirm my address"}
+              {busy ? t("Confirming…") : t("Confirm my address")}
             </button>
           </div>
         )}
@@ -305,28 +308,27 @@ export default function Login({ onSignedIn }) {
         {view === "reset" && (
           <form className="card stack" style={{ padding: 24, gap: 16 }} onSubmit={submitReset}>
             <div className="stack" style={{ gap: 5 }}>
-              <div style={{ fontSize: 16, fontWeight: 600 }}>Choose a new password</div>
-              <div className="muted" style={{ fontSize: 13 }}>At least 8 characters.</div>
+              <div style={{ fontSize: 16, fontWeight: 600 }}>{t("Choose a new password")}</div>
+              <div className="muted" style={{ fontSize: 13 }}>{t("At least 8 characters.")}</div>
             </div>
 
             <div className="stack" style={{ gap: 6 }}>
-              <label className="label" htmlFor="new-password">New password</label>
+              <label className="label" htmlFor="new-password">{t("New password")}</label>
               <input id="new-password" className="input" type="password" value={password}
                      onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
             </div>
 
-            {error && <div className="err">{error}</div>}
+            {error && <div className="err">{tm(error)}</div>}
 
             <button className="btn" type="submit" disabled={busy}>
-              {busy ? "Saving…" : "Set new password"}
+              {busy ? t("Saving…") : t("Set new password")}
             </button>
           </form>
         )}
 
         <div className="disclaimer">
           <span aria-hidden="true">⚠</span>
-          <div><strong>Decision support only.</strong> The AI can be wrong. Every grade must be
-          confirmed by a clinician before it is used.</div>
+          <div><strong>{t("Decision support only.")}</strong> {t("The AI can be wrong. Every grade must be confirmed by a clinician before it is used.")}</div>
         </div>
       </div>
     </div>
