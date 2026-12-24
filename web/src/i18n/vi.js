@@ -303,8 +303,6 @@ export default {
   "grading failed": "phân độ lỗi",
   "no grade": "chưa phân độ",
   "grade {grade}": "mức {grade}",
-  "Each row is one eye. The referable filter includes grades 2–4 and uses your corrected grade when available.":
-    "Mỗi dòng là một mắt. Bộ lọc chuyển khám gồm mức 2–4 và ưu tiên mức độ bác sĩ đã sửa, nếu có.",
 
   // New case
   "Patient information": "Thông tin bệnh nhân",
@@ -389,9 +387,10 @@ export default {
   "Disagree": "Không đồng ý",
   "Agreed": "Đồng ý",
   "Final grade": "Kết luận của bác sĩ",
+  "Grade": "Mức độ",
+  "AI suggested {grade}": "AI gợi ý mức {grade}",
+  "Same as AI": "Trùng với AI",
   "AI suggestion": "AI gợi ý",
-  "agreed with AI": "đồng ý với AI",
-  "changed AI grade": "đã sửa mức của AI",
   "You agreed with the AI grade.": "Bác sĩ đồng ý với mức AI gợi ý.",
   "You changed the AI grade from {grade}.": "Bác sĩ đã sửa từ mức {grade} của AI.",
   "Agreed: grade {grade}": "Đồng ý: mức {grade}",

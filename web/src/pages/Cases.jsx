@@ -9,19 +9,21 @@ const when = (iso) =>
 function StatusCell({ c }) {
   if (c.status === "PROCESSING") return <span className="muted">{t("Grading…")}</span>;
   if (c.status === "FAILED") return <span style={{ color: "var(--danger)" }}>{t("Grading failed")}</span>;
-  if (c.status === "GRADED") return <span className="pill pill-live">{t("Awaiting review")}</span>;
-  return (
-    <span className="muted">
-      {t("Reviewed")} · {c.agreement === "AGREE" ? t("agreed with AI") : t("changed AI grade")}
-    </span>
-  );
+  if (c.status === "GRADED") return <span className="status-due">{t("Awaiting review")}</span>;
+  return <span className="muted">{t("Reviewed")}</span>;
 }
 
-function GradeCell({ grade, quiet }) {
-  if (grade == null) return <span className="muted">—</span>;
+// One grade per row. Once reviewed it is the clinician's, in full weight;
+// before that it is the AI's suggestion, set quietly and labelled as such.
+function GradeCell({ c }) {
+  if (c.grade == null) return <span className="muted">—</span>;
+  const reviewed = c.status === "REVIEWED";
+  const grade = reviewed ? (c.correctedGrade ?? c.grade) : c.grade;
+  const changed = reviewed && c.correctedGrade != null && c.correctedGrade !== c.grade;
   return (
-    <span className={`row ${quiet ? "muted" : ""}`} style={{ gap: 9 }}>
-      <strong className="grade-chip" style={{ "--grade": gradeVar(grade) }}>{grade}</strong> {t(GRADES[grade])}
+    <span className={`grade-cell ${reviewed ? "is-final" : ""}`}>
+      <span><b>{grade}</b> {t(GRADES[grade])}</span>
+      <small>{!reviewed ? t("AI suggestion") : changed ? t("AI suggested {grade}", { grade: c.grade }) : t("Same as AI")}</small>
     </span>
   );
 }
@@ -414,7 +416,7 @@ export default function Cases() {
         <div className="card" style={{ overflow: "hidden" }}>
           <table className="table">
             <thead>
-              <tr><th>{t("Patient")}</th><th>{t("Eye")}</th><th>{t("Captured")}</th><th>{t("Final grade")}</th><th>{t("AI suggestion")}</th><th>{t("Status")}</th><th aria-label={t("Select")} /></tr>
+              <tr><th>{t("Patient")}</th><th>{t("Eye")}</th><th>{t("Captured")}</th><th>{t("Grade")}</th><th>{t("Status")}</th><th aria-label={t("Select")} /></tr>
             </thead>
             <tbody>
               {shown.map((p) =>
@@ -429,10 +431,7 @@ export default function Cases() {
                     </td>
                     <td>{c.eye}</td>
                     <td className="muted">{when(c.createdAt)}</td>
-                    <td className="final-grade" data-label={t("Final grade")}>
-                      <GradeCell grade={c.status === "REVIEWED" ? (c.correctedGrade ?? c.grade) : null} />
-                    </td>
-                    <td data-label={t("AI suggestion")}><GradeCell grade={c.grade} quiet /></td>
+                    <td><GradeCell c={c} /></td>
                     <td><StatusCell c={c} /></td>
                     {/* stopPropagation on the cell, not just the input: the
                         whole row navigates, and a click that lands on the
@@ -475,9 +474,6 @@ export default function Cases() {
         </div>
       )}
 
-      <div className="muted" style={{ fontSize: 12 }}>
-        {t("Each row is one eye. The referable filter includes grades 2–4 and uses your corrected grade when available.")}
-      </div>
     </div>
   );
 }
