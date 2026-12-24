@@ -230,3 +230,4 @@
   .lr-side-stack:has(.lr-findings) .reason-field { flex:1; }
   .lr-side-stack:has(.lr-findings) .reason-field textarea { flex:1; }
 }
+.lr-side-stack .grade-badge.final-grade-badge { background:var(--accent)!important; color:#fff!important; }

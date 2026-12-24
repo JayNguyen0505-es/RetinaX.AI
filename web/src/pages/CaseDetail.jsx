@@ -252,12 +252,16 @@ function CaseDetailInner({onDirtyChange}) {
             </div>
           ) : reviewed && !amending ? (
             <div className="card stack" style={{ padding: 16, gap: 10 }}>
-              <div className="label">{t("Your assessment")}</div>
-              <div style={{ fontWeight: 600 }}>
-                {c.agreement === "AGREE"
-                  ? t("Agreed: grade {grade}", { grade: c.grade })
-                  : t("Disagreed: corrected to {grade} · {name}",
-                      { grade: c.correctedGrade, name: t(GRADES[c.correctedGrade]) })}
+              <div className="label">{t("Final grade")}</div>
+              <div className="row" style={{ gap: 14 }}>
+                <div className="grade-badge final-grade-badge">{c.correctedGrade ?? c.grade}</div>
+                <div className="stack" style={{ gap: 2 }}>
+                  <strong className="grade-name">{t(GRADES[c.correctedGrade ?? c.grade])}</strong>
+                  <span className="muted" style={{ fontSize: 13 }}>
+                    {c.agreement === "AGREE" ? t("You agreed with the AI grade.")
+                      : t("You changed the AI grade from {grade}.", { grade: c.grade })}
+                  </span>
+                </div>
               </div>
               {c.reason && <div className="muted" style={{ fontSize: 13.5 }}>{c.reason}</div>}
 

@@ -12,7 +12,16 @@ function StatusCell({ c }) {
   if (c.status === "GRADED") return <span className="pill pill-live">{t("Awaiting review")}</span>;
   return (
     <span className="muted">
-      {t("Reviewed")} · {c.agreement === "AGREE" ? t("agreed") : t("corrected to {grade}", { grade: c.correctedGrade })}
+      {t("Reviewed")} · {c.agreement === "AGREE" ? t("agreed with AI") : t("changed AI grade")}
+    </span>
+  );
+}
+
+function GradeCell({ grade, quiet }) {
+  if (grade == null) return <span className="muted">—</span>;
+  return (
+    <span className={`row ${quiet ? "muted" : ""}`} style={{ gap: 9 }}>
+      <strong className="grade-chip" style={{ "--grade": gradeVar(grade) }}>{grade}</strong> {t(GRADES[grade])}
     </span>
   );
 }
@@ -405,7 +414,7 @@ export default function Cases() {
         <div className="card" style={{ overflow: "hidden" }}>
           <table className="table">
             <thead>
-              <tr><th>{t("Patient")}</th><th>{t("Eye")}</th><th>{t("Captured")}</th><th>{t("Model grade")}</th><th>{t("Status")}</th><th aria-label={t("Select")} /></tr>
+              <tr><th>{t("Patient")}</th><th>{t("Eye")}</th><th>{t("Captured")}</th><th>{t("Final grade")}</th><th>{t("AI suggestion")}</th><th>{t("Status")}</th><th aria-label={t("Select")} /></tr>
             </thead>
             <tbody>
               {shown.map((p) =>
@@ -420,13 +429,10 @@ export default function Cases() {
                     </td>
                     <td>{c.eye}</td>
                     <td className="muted">{when(c.createdAt)}</td>
-                    <td>
-                      {c.grade == null ? <span className="muted">—</span> : (
-                        <span className="row" style={{ gap: 9 }}>
-                          <strong className="grade-chip" style={{ "--grade": gradeVar(c.grade) }}>{c.grade}</strong> {t(GRADES[c.grade])}
-                        </span>
-                      )}
+                    <td className="final-grade" data-label={t("Final grade")}>
+                      <GradeCell grade={c.status === "REVIEWED" ? (c.correctedGrade ?? c.grade) : null} />
                     </td>
+                    <td data-label={t("AI suggestion")}><GradeCell grade={c.grade} quiet /></td>
                     <td><StatusCell c={c} /></td>
                     {/* stopPropagation on the cell, not just the input: the
                         whole row navigates, and a click that lands on the

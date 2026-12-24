@@ -1,6 +1,5 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronDown, Pause, Play } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { readSample, useSamples } from "../guide/samples.jsx";
 import { goToSection } from "./Navbar.jsx";
 import { t } from "../i18n/index.js";
@@ -12,10 +11,9 @@ const SAMPLE_ID = "s4";
 export default function Hero() {
   const data = useSamples();
   const sample = data?.samples.find((s) => s.id === SAMPLE_ID);
-  const [paused, setPaused] = useState(false);
 
   return (
-    <section className={`hero-dark ${paused ? "hero-paused" : ""}`}>
+    <section className="hero-dark">
       <div className="hero-copy">
         <h1 className="h1">
           {t("AI tool assisting doctors in screening diabetic retinopathy")}
@@ -42,13 +40,6 @@ export default function Hero() {
                alt={t("Fundus photograph with signs of diabetic retinopathy")} />
           {sample && <Scan sample={sample} />}
         </div>
-        <figcaption className="hero-credit">
-          <button type="button" className="hero-pause" onClick={() => setPaused(!paused)}
-                  aria-label={paused ? t("Play the animation") : t("Pause the animation")}>
-            {paused ? <Play size={14} /> : <Pause size={14} />}
-          </button>
-          {t("Photograph: IDRiD (Porwal et al., 2018), CC BY 4.0. Marks: model output.")}
-        </figcaption>
       </figure>
 
       <button type="button" className="hero-next" onClick={() => goToSection("features")}
