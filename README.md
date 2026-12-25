@@ -102,18 +102,6 @@ The model runs behind its own HTTP service rather than inside the API: it is a P
 
 `/` is a public landing page, styled under `.rx-landing` so it cannot leak into the app. Every other route requires a session and redirects to `/login`.
 
-### Data model
-
-| Table | Holds |
-|---|---|
-| `doctors` | account, bcrypt password hash, hashed confirmation and reset tokens |
-| `cases` | patient code, birth year, sex, eye, image, status and the current assessment |
-| `predictions` | the model's grade, explanation maps, attention regions and lesion maps. **Write-once.** |
-| `reviews` | the full assessment history. An amendment appends; it never overwrites. |
-| `trusted_devices`, `login_verifications`, `revoked_sessions`, `auth_attempts` | sessions and rate limiting. Every token is stored as a SHA-256 hash and every row expires. |
-
-No patient names are stored, only a patient code and a birth year.
-
 ### Business rules
 
 | | Rule | Enforced in |
@@ -126,83 +114,6 @@ No patient names are stored, only a patient code and a birth year.
 | BR-6 | Birth year and sex describe the patient, not the photograph (`409 PATIENT_MISMATCH`). | `patientIdentity()` |
 | BR-7 | A reviewed case cannot be deleted without explicit confirmation (`428`). | `DELETE /api/cases/:id` |
 | BR-8 | The assistant has no write path. Neither chat route touches SQL. | `server/chat.js`, `ai/main.py` |
-
-## Run it locally
-
-Requirements: **Python 3.10+**, **Node.js 20.12+**. A GPU is optional. Without real weights the AI service runs a stand-in model, so the whole stack still works end to end.
-
-```bash
-# 1. Model service
-cd ai
-pip install -r requirements.txt
-uvicorn main:app --port 8000
-
-# 2. API
-cd server
-npm install
-cp .env.example .env      # set JWT_SECRET to a long random string
-npm run seed              # creates two demo doctors
-npm run dev               # http://localhost:3000
-
-# 3. Front end
-cd web
-npm install
-npm run dev               # http://localhost:5173
-```
-
-Sign in with a seeded demo account: `quang@retinax.ai` / `retinax123`.
-
-[SETUP.md](SETUP.md) is the full first-run guide (Windows and DGX Spark).
-
-### Using the real model
-
-`ai/dr_adapter.py` loads the research model from a **DR-CCEM** checkout when these variables are set, and falls back to the stand-in when they are not:
-
-```bash
-git clone https://github.com/JayNguyen0505-es/DR-CCEM.git
-export DR_REPO=$PWD/DR-CCEM
-export MODEL_PATH=/path/to/stage2_best_model.pth       # trained in DR-CCEM
-export THRESHOLD_PATH=/path/to/best_thresholds.npy     # from the same training run
-```
-
-The adapter imports `model`, `preprocessing`, the three explainers and `ccem_core` from DR-CCEM's `src/` tree. Model weights and datasets are not included in either repository; the grading model is trained with DR-CCEM's pipeline.
-
-`GET /health` on the model service reports `model_loaded` and where the thresholds came from. If `thresholds_source` says the thresholds are unfitted, grades are coming from naive rounding and are miscalibrated. See [ai/README.md](ai/README.md) for benchmarking and GPU notes.
-
-## Deployment
-
-| Component | Runs on |
-|---|---|
-| Front end | **Cloudflare Pages** (`retinax.pages.dev`), rebuilt on every push to `main` |
-| API, SQLite, uploaded images | an always-on Linux host, behind a Cloudflare tunnel |
-| Grading model and GPU | an NVIDIA DGX Spark, reached over Tailscale |
-
-Request path: browser → Pages → Pages Function proxying `/api/*` → tunnel → API → (on upload only) the model service.
-
-Two things to know before changing anything:
-
-- **The `/api/*` proxy is required, not an optimisation.** Without it the session cookie is third-party, and Safari, Firefox and incognito Chrome block it: login looks successful, then every request returns 401. Keep `VITE_API_URL` unset in Pages and set `API_ORIGIN` instead.
-- **Never host the API on ephemeral storage.** The database and uploads live only on the API host and are excluded from the deploy archive on purpose.
-
-Runbooks: [DEPLOY.md](DEPLOY.md) for deploying, [docs/OPERATIONS.md](docs/OPERATIONS.md) for incidents, and `bash tools/status.sh` to check every service and which commit is running.
-
-## API overview
-
-All routes need the session cookie except sign-up, login and password reset.
-
-| Method | Route | Purpose |
-|---|---|---|
-| `POST` | `/api/signup`, `/api/login`, `/api/logout` | account and session |
-| `GET` | `/api/email/verify`, `/api/login/verify` | confirm an address, approve a new browser |
-| `POST` | `/api/password/forgot`, `/api/password/reset` | single-use, 30-minute reset token; same answer whether or not the address exists |
-| `GET` / `POST` | `/api/cases` | list own cases / upload a new one (graded on upload) |
-| `GET` / `DELETE` | `/api/cases/:id` | view / delete (`428` if reviewed) |
-| `POST` | `/api/cases/:id/mark` | `{agreement, correctedGrade?, reason?}` |
-| `POST` | `/api/cases/:id/details` | correct patient details across that patient's eyes |
-| `POST` | `/api/cases/:id/regrade`, `/explain` | re-run the model or redraw a map; never writes `Grade` |
-| `POST` | `/api/cases/:id/chat`, `/api/chat` | case discussion and app help; **writes nothing** |
-| `GET` | `/api/cases/:id/image`, `/heatmap/:method` | images and maps |
-| `GET` | `/api/health` | build, database, model, assistant and mail status |
 
 ## Repository layout
 
@@ -223,23 +134,9 @@ LICENSE · NOTICE        Apache-2.0, attributions, dataset terms, clinical discl
 
 ## Data
 
-No real patient images are in this repository, and none may be added. The project used these public datasets, none of which is redistributed here; each remains under its own terms:
-
-| Dataset | Used for |
-|---|---|
-| APTOS 2019, EyePACS 2015, Messidor-2 | training and validating the grading model (in DR-CCEM); demo images |
-| MAPLES-DR | expert lesion masks for attention supervision and explanation benchmarks (in DR-CCEM) |
-| FGADR | training the six lesion models (in `ai/`), under a signed data-use agreement |
+No real patient images are in this repository, and none may be added. The project used these public datasets, none of which is redistributed here; each remains under its own terms.
 
 Sources and citation requirements are in [NOTICE](NOTICE).
-
-## Known limitations
-
-- Lesion marks have been checked by eye on a handful of cases, not measured against ground-truth masks.
-- The model has not been validated on cameras, populations or acquisition conditions outside the public datasets.
-- The demo deployment depends on a single quick tunnel and has no off-machine backup yet.
-
-Details and the history of fixed issues are in [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
 
 ## Authors
 
@@ -260,10 +157,3 @@ What this license does **not** cover:
 - **Model weights** are not distributed and not licensed. The lesion models are derived from FGADR under a data-use agreement and must never be published.
 - **Datasets and demo images** remain under the terms of their original providers (APTOS 2019, EyePACS, Messidor-2, MAPLES-DR, FGADR).
 - **Clinical use.** The license grants no right to use this software on patients. RetinaX.ai is provided as is, without warranty, under Sections 7 and 8 of the license. See the clinical disclaimer in [NOTICE](NOTICE).
-
-## Optional contest review extension
-
-Scribbles, uncertainty review, guarded feedback and local image-grounded
-explanations are available behind disabled-by-default service flags. See
-[the contest-v2 runbook](docs/CONTEST_V2.md) for configuration, API contracts,
-checks and the production trainer/activation prerequisites.
