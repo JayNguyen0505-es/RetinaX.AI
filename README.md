@@ -55,39 +55,6 @@ A doctor uploads a fundus photograph. The model service returns a **DR grade (0�
 - **Doctor accounts** with email confirmation, approval of new browsers, password reset, rate limiting, and hashed, expiring tokens.
 - **Light and dark themes**, with severity colours reserved for the DR grade only.
 
-## The research behind it
-
-The full method, training scripts and evaluation live in **[DR-CCEM](https://github.com/JayNguyen0505-es/DR-CCEM)**. In short:
-
-**Grading model.** Trained in three stages: pre-training on EyePACS 2015, fine-tuning on APTOS 2019 and Messidor-2, then attention-guided fine-tuning in which MAPLES-DR expert lesion masks supervise the CBAM module.
-
-| Grading metric | Value |
-|---|---|
-| APTOS 2019 validation QWK | **0.93** |
-| Kaggle private leaderboard QWK | **0.92** |
-
-<sub>QWK = quadratic weighted kappa. These come from the research model on public datasets and say nothing about performance on any real clinic's images.</sub>
-
-**CCEM.** Single explanation methods disagree: Grad-CAM++ is coarse, Ada-SISE is sharp but narrow, SmoothIG is noisy. CCEM fuses all three into one map:
-
-1. resizes the three maps to a common grid and normalises them by percentile, so outlier pixels cannot dominate;
-2. scores each explainer's reliability **per image** (quick deletion faithfulness, agreement with the others, compactness, containment in the retina, peak dominance) and turns those scores into soft fusion weights;
-3. favours regions supported by more than one explainer without requiring all of them, and suppresses saliency outside the fundus;
-4. lightly smooths and filters the result, with fallbacks so a valid explanation is never erased.
-
-Expert lesion masks are used only to **evaluate** the fused map, never to build it. RetinaX runs CCEM in this `adaptive_reliability` mode.
-
-Explanation quality against MAPLES-DR expert lesion masks (DR-CCEM benchmark run):
-
-| Method | EBPG ↑ | SoftPG ↑ | P@1 ↑ | DPG ↓ | Deletion ↓ | Insertion ↑ | OA ↑ |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Grad-CAM++ | 5.86% | 43.19% | 2.96% | 0.422 | 0.6944 | **0.7038** | 0.0093 |
-| Ada-SISE | 3.46% | 30.18% | 2.96% | **0.130** | 0.6394 | 0.6456 | 0.0062 |
-| SmoothIG | **10.53%** | 56.83% | **8.71%** | 0.344 | 0.6437 | 0.6910 | 0.0474 |
-| **CCEM (adaptive)** | 9.19% | **68.03%** | 7.78% | 0.279 | **0.5719** | 0.6835 | **0.1117** |
-
-CCEM gives the best soft pointing score, the lowest deletion AUC and more than double the overall faithfulness (OA = insertion − deletion) of the best single method. Metric definitions and the exact setup are in the DR-CCEM README.
-
 ## Architecture
 
 Three processes, by design:
@@ -101,19 +68,6 @@ ai/       FastAPI + PyTorch      grading model, explanation maps, lesion models,
 The model runs behind its own HTTP service rather than inside the API: it is a Python model and the API is Node, and the regression score and thresholds must stay inside the model service. Only the grade, the explanation maps and the lesion regions leave it.
 
 `/` is a public landing page, styled under `.rx-landing` so it cannot leak into the app. Every other route requires a session and redirects to `/login`.
-
-### Business rules
-
-| | Rule | Enforced in |
-|---|---|---|
-| BR-1 | A doctor can only reach their own cases. Another doctor's case returns **404, not 403**, so its existence is not revealed. | `ownCase()` in `server/server.js` |
-| BR-2 | A case can only be marked after it has been graded (`409`). | `POST /api/cases/:id/mark` |
-| BR-3 | Disagreeing requires **both** a grade 0–4 **and** a written reason (`400`). | `POST /api/cases/:id/mark` |
-| BR-4 | The doctor's correction never touches `predictions.Grade`. | the `UPDATE` names only `cases` columns |
-| BR-5 | One image per eye per patient code (`409 DUPLICATE_EYE`). | `eyeTaken()` |
-| BR-6 | Birth year and sex describe the patient, not the photograph (`409 PATIENT_MISMATCH`). | `patientIdentity()` |
-| BR-7 | A reviewed case cannot be deleted without explicit confirmation (`428`). | `DELETE /api/cases/:id` |
-| BR-8 | The assistant has no write path. Neither chat route touches SQL. | `server/chat.js`, `ai/main.py` |
 
 ## Repository layout
 
