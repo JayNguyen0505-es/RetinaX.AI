@@ -58,7 +58,7 @@ No real patient images are in this repository, and none may be added. The projec
 
 ## License
 
-Author(s): [Nguyen Truong Thinh](https://github.com/JayNguyen0505-es) and [Nguyen Hai Phong](https://github.com/Xx-Pumpkin-xX). Co-developed at the University of Science and Technology of Hanoi (USTH) and the [Analytics Everywhere Lab](https://www.cs.unb.ca/~hcao3/), University of New Brunswick.
+Author(s): [Nguyen Truong Thinh](https://github.com/JayNguyen0505-es) and [Nguyen Hai Phong](https://github.com/Xx-Pumpkin-xX). Co-developed at the University of Science and Technology of Hanoi (USTH) and the [Analytics Everywhere Lab](https://www.cs.unb.ca/~hcao3/), University of New Brunswick (UNB).
 
 This repository is published for portfolio and reference purposes; no license is granted to copy, modify or redistribute it without the authors' permission.
 
