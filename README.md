@@ -5,27 +5,6 @@
   The AI proposes a grade and shows its evidence. The doctor decides.
 </p>
 
-<p align="center">
-  <a href="https://retinax.pages.dev"><b>Live demo</b></a> ·
-  <a href="https://github.com/JayNguyen0505-es/DR-CCEM"><b>Research code (DR-CCEM)</b></a> ·
-  <a href="#architecture">Architecture</a> ·
-  <a href="#license">License</a>
-</p>
-
-<p align="center">
-  🏆 <b>First Prize, USTH Student Scientific Research Competition 2026</b><br>
-  Built on the research project <i>Lesion-Aware Explainable AI Diabetic Retinopathy Grading on Fundus Images</i>,
-  with the Analytics Everywhere Lab (University of New Brunswick) and USTH.
-</p>
-
-<table align="center">
-  <tr>
-    <td align="center"><img src="web/public/assets/demo-fundus.jpg" width="240" alt="Fundus photograph"><br><sub>Fundus photograph</sub></td>
-    <td align="center"><img src="web/public/assets/demo-gradcam.jpg" width="240" alt="Grad-CAM++ map"><br><sub>Grad-CAM++ (on upload)</sub></td>
-    <td align="center"><img src="web/public/assets/demo-ccem.jpg" width="240" alt="CCEM map"><br><sub>CCEM (proposed method)</sub></td>
-  </tr>
-</table>
-
 > [!WARNING]
 > **RetinaX.ai is not a medical device** and must not be used to diagnose, screen or treat anyone. It is research, education and demonstration software. Every AI grade must be confirmed by a qualified clinician. The full clinical disclaimer is in [NOTICE](NOTICE).
 
