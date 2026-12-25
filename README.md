@@ -35,10 +35,6 @@ server/   Express + SQLite       accounts, cases, business rules, assistant prox
 ai/       FastAPI + PyTorch      grading model, explanation maps, lesion models, fundus gate
 ```
 
-The model runs behind its own HTTP service rather than inside the API: it is a Python model and the API is Node, and the regression score and thresholds must stay inside the model service. Only the grade, the explanation maps and the lesion regions leave it.
-
-`/` is a public landing page, styled under `.rx-landing` so it cannot leak into the app. Every other route requires a session and redirects to `/login`.
-
 ## Repository layout
 
 ```
