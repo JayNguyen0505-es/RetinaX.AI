@@ -5,6 +5,10 @@
   The AI proposes a grade and shows its evidence. The doctor decides.
 </p>
 
+<p align="center">
+  <img src="web/Screenshot%202026-12-25%20at%2021.05.05.png" alt="RetinaX.ai screenshot" width="800">
+</p>
+
 > [!WARNING]
 > **RetinaX.ai is not a medical device** and must not be used to diagnose, screen or treat anyone. It is research, education and demonstration software. Every AI grade must be confirmed by a qualified clinician. The full clinical disclaimer is in [NOTICE](NOTICE).
 
