@@ -31,28 +31,16 @@
 
 ---
 
-## Two repositories, one project
-
-| Repository | What it holds |
-|---|---|
-| **[DR-CCEM](https://github.com/JayNguyen0505-es/DR-CCEM)** | The research: the three-stage training pipeline for the grading model, the CCEM explanation method, and the explanation benchmark against expert lesion masks. |
-| **RetinaX** (this repo) | The application that puts that research in front of a doctor: web app, API, case workflow, and a model service that loads the DR-CCEM code at runtime. |
-
-RetinaX does not copy the research code. Its model service imports the grading model, preprocessing, explainers and CCEM fusion directly from a DR-CCEM checkout (see [Using the real model](#using-the-real-model)), so the app always runs the same code the results were measured with.
-
 ## What it does
 
 A doctor uploads a fundus photograph. The model service returns a **DR grade (0–4)** on the International Clinical DR scale, an **explanation heatmap** and **lesion marks**. The doctor then agrees, or overrides the grade with a written reason.
 
 **The doctor's answer is the diagnosis of record. The model never overwrites it, and the model's own grade is never overwritten either.** Both are kept side by side, and every disagreement becomes a training signal for the next model version.
 
-- **Ordinal DR grading.** EfficientNet-B7 (Noisy Student) + CBAM regression model, with three-view test-time augmentation and Nelder-Mead-optimised thresholds that turn the score into a grade.
-- **Two explanation maps.** Grad-CAM++ appears instantly on upload. **CCEM** (Consensus-Calibrated Explanation Map), the project's proposed method, is computed after it.
-- **Lesion localisation** for six lesion types (MA, HE, EX, SE, IRMA, NV) using separate lesion models trained on FGADR. NV is shown as "not assessed" because its recall is not yet credible.
+- **Ordinal DR grading.** EfficientNet-B7 + CBAM regression model, with three-view test-time augmentation and Nelder-Mead-optimised thresholds that turn the score into a grade.
+- **Lesion localisation** for six lesion types (MA, HE, EX, SE, IRMA, NV) using separate lesion models.
 - **Fundus gate.** A CLIP-based check rejects images that are not fundus photographs before they reach the grader.
-- **Case assistant.** A local LLM (via Ollama) can discuss a case with the doctor but has **no write path**. Clinician notes are fenced so they cannot act as prompt injection.
-- **Doctor accounts** with email confirmation, approval of new browsers, password reset, rate limiting, and hashed, expiring tokens.
-- **Light and dark themes**, with severity colours reserved for the DR grade only.
+- **Case assistant.** A local LLM can discuss a case with the doctor but has **no write path**. 
 
 ## Architecture
 
@@ -91,16 +79,9 @@ No real patient images are in this repository, and none may be added. The projec
 
 Sources and citation requirements are in [NOTICE](NOTICE).
 
-## Authors
-
-- **Nguyen Truong Thinh** · [@JayNguyen0505-es](https://github.com/JayNguyen0505-es)
-- **Nguyen Hai Phong** · [@Xx-Pumpkin-xX](https://github.com/Xx-Pumpkin-xX)
-
-Developed at the University of Science and Technology of Hanoi (USTH), in collaboration with the [Analytics Everywhere Lab](https://www.cs.unb.ca/~hcao3/), University of New Brunswick.
-
 ## License
 
-Copyright © 2026 [Nguyen Truong Thinh](https://github.com/JayNguyen0505-es) and [Nguyen Hai Phong](https://github.com/Xx-Pumpkin-xX).
+Copyright © 2026 [Nguyen Truong Thinh](https://github.com/JayNguyen0505-es) and [Nguyen Hai Phong](https://github.com/Xx-Pumpkin-xX).Co-developed at the University of Science and Technology of Hanoi (USTH) and the [Analytics Everywhere Lab](https://www.cs.unb.ca/~hcao3/), University of New Brunswick.
 
 This repository is published for portfolio and reference purposes; no license is granted to copy, modify or redistribute it without the authors' permission.
 
