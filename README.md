@@ -8,7 +8,6 @@
 <p align="center">
   <a href="https://retinax.pages.dev"><b>Live demo</b></a> ·
   <a href="https://github.com/JayNguyen0505-es/DR-CCEM"><b>Research code (DR-CCEM)</b></a> ·
-  <a href="#run-it-locally">Run locally</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#license">License</a>
 </p>
