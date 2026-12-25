@@ -56,8 +56,6 @@ LICENSE · NOTICE        Apache-2.0, attributions, dataset terms, clinical discl
 
 No real patient images are in this repository, and none may be added. The project used these public datasets, none of which is redistributed here; each remains under its own terms.
 
-Sources and citation requirements are in [NOTICE](NOTICE).
-
 ## License
 
 Copyright © 2026 [Nguyen Truong Thinh](https://github.com/JayNguyen0505-es) and [Nguyen Hai Phong](https://github.com/Xx-Pumpkin-xX). Co-developed at the University of Science and Technology of Hanoi (USTH) and the [Analytics Everywhere Lab](https://www.cs.unb.ca/~hcao3/), University of New Brunswick.
