@@ -1,10 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { CircleCheck, CirclePause, LoaderCircle, TriangleAlert, WifiOff } from "lucide-react";
 import { api } from "./api.js";
+import { t, tm } from "./i18n/index.js";
 
-// One poller for the whole app: the header pill and the New case panel read the
-// same state. The server decides whether the model may start (it refuses when
-// the shared GPU machine is short of memory); this only asks and reports.
 let snapshot = { state: null, eta: null, total: null, at: 0, note: null, pending: false };
 const subs = new Set();
 let timer = null;
@@ -88,7 +86,9 @@ function useEta(s) {
   return Math.max(5, Math.round(s.eta - (Date.now() - s.at) / 1000));
 }
 
-const fmt = (sec) => (sec >= 90 ? `${Math.ceil(sec / 60)} min` : `${sec} s`);
+const fmt = (sec) => (sec >= 90
+  ? t("about {n} min left", { n: Math.ceil(sec / 60) })
+  : t("about {n} s left", { n: sec }));
 
 const ICON = {
   ready: CircleCheck,
@@ -97,15 +97,6 @@ const ICON = {
   low_memory: TriangleAlert,
   unreachable: TriangleAlert,
   offline: WifiOff,
-};
-
-const PILL = {
-  ready: "AI model ready",
-  starting: "AI model starting",
-  standby: "AI model on standby",
-  low_memory: "Server busy",
-  unreachable: "AI model unreachable",
-  offline: "Server offline",
 };
 
 const PANEL = {
@@ -123,27 +114,6 @@ const PANEL = {
 
 const canStart = (state) => state === "standby" || state === "low_memory";
 
-export default function ModelStatusPill() {
-  const s = useModelStatus();
-  const eta = useEta(s);
-  if (!s.state) return null;
-  const Icon = ICON[s.state];
-  return (
-    <div className={`status-pill is-${s.state}`} role="status" aria-live="polite" title={s.note || PANEL[s.state][1]}>
-      <Icon size={16} className={s.state === "starting" ? "spin" : undefined} aria-hidden="true" />
-      <span className="status-pill-text">
-        {PILL[s.state]}
-        {eta ? ` · ~${fmt(eta)}` : ""}
-      </span>
-      {canStart(s.state) && (
-        <button type="button" onClick={startModel} disabled={s.pending}>
-          {s.pending ? "Starting…" : s.state === "low_memory" ? "Retry" : "Start"}
-        </button>
-      )}
-    </div>
-  );
-}
-
 export function ModelStatusPanel() {
   const s = useModelStatus();
   const eta = useEta(s);
@@ -156,17 +126,17 @@ export function ModelStatusPanel() {
       <Icon size={22} className={`status-panel-icon${s.state === "starting" ? " spin" : ""}`} aria-hidden="true" />
       <div className="status-panel-body">
         <h2>
-          {title}
-          {eta ? <span className="status-panel-eta"> about {fmt(eta)} left</span> : null}
+          {t(title)}
+          {eta ? <span className="status-panel-eta"> {fmt(eta)}</span> : null}
         </h2>
-        <p>{s.note || body}</p>
+        <p>{s.note ? tm(s.note) : t(body)}</p>
         {pct !== null && (
           <div className="status-progress" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
         )}
       </div>
       {canStart(s.state) && (
         <button type="button" className="btn btn-ghost status-panel-btn" onClick={startModel} disabled={s.pending}>
-          {s.pending ? "Starting…" : s.state === "low_memory" ? "Try again" : "Start AI model"}
+          {s.pending ? t("Starting…") : s.state === "low_memory" ? t("Try again") : t("Start AI model")}
         </button>
       )}
     </div>

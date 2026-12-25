@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { db } from "./db.js";
 
 const doctors = [
-  { name: "Dr. Tran Minh Quang", email: "quang@retinax.ai", password: "retinax123" },
+  { name: "Dr. X", email: "quang@retinax.ai", password: "retinax123" },
   { name: "Dr. Le Thu Ha", email: "ha@retinax.ai", password: "retinax123" },
 ];
 

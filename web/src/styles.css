@@ -11,24 +11,24 @@
                    competes with the accent or reads as a severity grade
 --------------------------------------------------------------------------- */
 :root {
-  --ground: #f7f4f1;
+  --ground: #F8F6F3;
   --surface: #ffffff;
-  --surface-2: #f1ece7;
-  --ink: #1b1613;
-  --muted: #6a6058;
-  --line: #e7e0d9;
-  --line-strong: #d2c8bf;
+  --surface-2: #F1EDE8;
+  --ink: #1A1715;
+  --muted: #5F574F;
+  --line: #E5DFD8;
+  --line-strong: #CFC6BC;
 
-  --accent: #c05517;
+  --accent: #B8501A;
   --accent-ink: #ffffff;
-  --accent-soft: #fbeade;
+  --accent-soft: #FAEDE3;
 
   --danger: #a8291d;
   --danger-soft: #fdeeec;
   --danger-line: #f0cdc7;
 
   --notice-ink: #4a4038;
-  --notice-soft: #f1ece7;
+  --notice-soft: #F1EDE8;
   --notice-line: #ddd3c9;
   --notice-mark: #a8291d;
 
@@ -39,12 +39,15 @@
   --status-wait-soft: #f5eee2;
 
   --g0: #2f7d5c;
-  --g1: #7a8a2c;
-  --g2: #a8701c;
-  --g3: #bd4f27;
-  --g4: #ab3535;
+  --g1: #74832A;
+  --g2: #A06A18;
+  --g3: #B84A24;
+  --g4: #A33030;
 
-  --shadow: 0 1px 2px rgba(27, 22, 19, 0.07);
+  --shadow: none;
+  --viewer: #0E1116;
+  --viewer-ink: #E8EAED;
+  --accent-hover: #9A4113;
 }
 
 * { box-sizing: border-box; }
@@ -83,7 +86,7 @@ button { font-family: inherit; cursor: pointer; }
   border: 1px solid var(--line-strong); border-radius: 8px;
   font-size: 14px; outline: none;
 }
-textarea.input { height: auto; min-height: 78px; padding: 10px 13px; line-height: 1.5; resize: vertical; }
+textarea.input { font-family: inherit; height: auto; min-height: 78px; padding: 10px 13px; line-height: 1.5; resize: vertical; }
 .label {
   font-family: "IBM Plex Mono", monospace; font-size: 11px;
   letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted);
@@ -147,39 +150,6 @@ textarea.input { height: auto; min-height: 78px; padding: 10px 13px; line-height
 }
 .seg button:first-child { border-left: none; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
-
-.viewer {
-  position: relative; background: #0b0f11; border-radius: 8px;
-  display: flex; align-items: center; justify-content: center; overflow: hidden;
-}
-/* The photograph and the overlay must letterbox identically, or the
-   explanation points at the wrong part of the retina. The overlay used to be
-   inset:0 — stretched to the container — while the photograph was scaled to
-   fit inside it, so the two only lined up when the image happened to match the
-   viewer's aspect ratio. Both now fill the box with object-fit: contain, and
-   the service renders the heatmap at the photograph's own dimensions, so the
-   letterboxing is identical by construction. */
-.viewer img,
-.viewer .overlay {
-  display: block;
-  width: 100%; height: 100%;
-  object-fit: contain;
-}
-.viewer .overlay { position: absolute; inset: 0; pointer-events: none; }
-
-/* Attention regions: outlines, never fills. A filled shape reads as a
-   segmentation mask - a claim that every pixel inside it is lesion - and this
-   map comes from a grading model, which cannot support that. An outline says
-   "look here", which is what it actually knows. */
-/* Cyan, and not for taste: a fundus photograph is yellow, orange and red
-   almost everywhere, and hard exudates in particular are yellow. A yellow
-   marker would be the same colour as one of the findings it points at. Cyan is
-   the one hue the retina essentially never produces, so the outline always
-   reads as an annotation rather than as part of the image. */
-.region-line   { fill: none; stroke: #22d3ee; stroke-width: 2; }
-.region-shadow { fill: none; stroke: rgba(0,0,0,.65); stroke-width: 4.5; }
-.region-badge  { fill: #22d3ee; }
-.region-rank   { fill: #04232b; font-weight: 700; font-family: inherit; }
 
 /* Native controls follow the theme accent instead of the browser blue. */
 input[type="range"],
@@ -254,79 +224,6 @@ input[type="range"] { height: 20px; cursor: pointer; }
   background: var(--danger-soft);
   border: 1px solid var(--danger-line);
   font-size: 12.5px; line-height: 1.7;
-}
-
-/* ---------------------------------------------------------- lesion bar ---
-   A fifth colour role, kept apart from the four above on purpose:
-
-     --lesion-line   lesion segmentation marks, and nothing else
-
-   It is NOT a severity colour and must never be drawn from --g0..--g4: a
-   lesion class has no severity of its own, and wearing a grade colour would
-   say it did. Violet was chosen because it survives on a red-orange fundus
-   and is separable from the cyan of --region-line under both deuteranopia
-   and tritanopia (measured, not guessed), so an attention region and a
-   lesion mark can never be mistaken for one another.
-
-   The chips carry STATE, not identity. Identity is the label printed on
-   them, which is why one colour is enough for six classes.
---------------------------------------------------------------------------- */
-:root { --lesion-line: #c084fc; }
-
-.overlay.regions.lesion .region-line { stroke: var(--lesion-line); }
-
-.lesion-chip {
-  display: inline-flex; align-items: baseline; gap: 6px;
-  padding: 5px 10px; border-radius: 999px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  color: var(--ink);
-  font-family: "IBM Plex Mono", monospace; font-size: 12px;
-  cursor: pointer;
-}
-
-.lesion-chip .lesion-count { color: var(--muted); font-size: 11.5px; }
-
-.lesion-chip.found:hover { border-color: var(--lesion-line); }
-
-.lesion-chip.on {
-  background: var(--lesion-line);
-  border-color: var(--lesion-line);
-  color: #1b1613;
-}
-.lesion-chip.on .lesion-count { color: #1b1613; }
-
-/* Ran and marked nothing: quiet but solid, because it is a real measurement. */
-.lesion-chip.none {
-  background: var(--surface-2);
-  border-color: var(--line);
-  color: var(--muted);
-  cursor: default;
-}
-
-/* Not assessed: dashed, so the border itself looks unfinished. The dash is
-   the secondary encoding — this state never rests on colour alone. */
-.lesion-chip.not_assessed {
-  background: transparent;
-  border-style: dashed;
-  border-color: var(--line-strong);
-  color: var(--muted);
-  cursor: not-allowed;
-}
-
-/* An experimental class is SHOWN, not hidden: a mark the clinician can look at
-   and dismiss costs nothing, and hiding it throws information away. It is
-   dressed so it can never be read as a measured finding — a dashed edge here,
-   a "~" on the count in LesionBar — so the distinction survives both a
-   screenshot and a reader who cannot see colour. */
-.lesion-chip.found.tentative {
-  border-style: dashed;
-  border-color: var(--line-strong);
-}
-
-.lesion-chip.found.tentative.on {
-  border-style: dashed;
-  border-color: var(--lesion-line);
 }
 
 /* The worklist's select box. Bigger than the browser default on purpose: it
@@ -532,7 +429,7 @@ textarea.input.chatbot-input {
   width: 32px;
   height: 32px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #1f2a44 0%, #e2793a 100%);
+  background: linear-gradient(135deg, #16304f, #d96b32);
   color: #fff;
   display: inline-grid;
   place-items: center;
@@ -559,14 +456,6 @@ textarea.input.chatbot-input {
 
 
 /* ---------------------------------------------------------- model status */
-.status-pill {
-  display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px 0 10px;
-  border-radius: 16px; border: 1px solid transparent; font-size: 13px; font-weight: 500; white-space: nowrap;
-}
-.status-pill button {
-  border: none; background: transparent; color: inherit; padding: 0 0 0 2px; cursor: pointer;
-  font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px;
-}
 .status-panel {
   display: flex; align-items: flex-start; gap: 14px; padding: 15px 18px;
   border-radius: 10px; border: 1px solid transparent;
@@ -589,8 +478,177 @@ textarea.input.chatbot-input {
 @keyframes status-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .spin { animation: none; } .status-progress > span { transition: none; } }
 @media (max-width: 640px) {
-  .status-pill-text { display: none; }
-  .status-pill { padding: 0 9px; gap: 5px; }
   .status-panel { flex-wrap: wrap; }
   .status-panel-btn { width: 100%; }
 }
+
+/* ------------------------------------------------- case page (review) ---
+   Everything below belongs to the case detail page.
+--------------------------------------------------------------------------- */
+
+/* Blue reminder at the bottom of the "Your assessment" card. */
+.review-note {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 13px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #1f4a58;
+  background: #eaf3f6;
+  border: 1px solid #c4e0e5;
+}
+.review-note strong { font-weight: 600; }
+
+/* Patient code and "year · sex" in the page header: click to edit in place. */
+.meta-edit {
+  font: inherit; color: var(--muted); background: none; cursor: text;
+  border: 1px dashed transparent; border-radius: 6px;
+  padding: 0 6px; margin-left: -6px;
+}
+.meta-edit:hover { border-color: var(--line-strong); background: var(--surface); color: var(--ink); }
+.input.meta-input  { width: 84px; height: 32px; padding: 0 8px; font-size: 14px; }
+.input.meta-select { width: 64px; height: 32px; padding: 0 6px; font-size: 14px; }
+
+/* Lesion review accordion: one line per lesion type, click to expand. */
+.lr-workspace .lr-type-group { padding-bottom: 0; }
+.lr-type-toggle {
+  flex: 1; min-width: 0; min-height: 44px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 0 0 4px; border: none; background: none;
+  color: var(--ink); text-align: left; cursor: pointer;
+}
+.lr-type-toggle .lr-type-name { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; }
+.lr-chevron { color: var(--muted); font-size: 12px; transition: transform .15s; }
+.lr-type-toggle[aria-expanded="true"] .lr-chevron { transform: rotate(90deg); }
+.lr-type-body { padding: 0 0 12px 4px; }
+
+/* Primary buttons in the review workspace use the app's orange accent
+   (Export review draft, Next unreviewed, Confirm) instead of blue. */
+.lr-workspace .lr-button.lr-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+.lr-workspace .lr-button.lr-primary:hover:not(:disabled) {
+  background: #a84812;
+  border-color: #a84812;
+}
+
+/* "Next eye: Left (OS) →" looks like the "← My cases" link: orange text, no box. */
+.next-eye-link { display: inline-flex; align-items: center; }
+.next-eye-link button,
+.next-eye-link a {
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  color: var(--accent) !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  text-decoration: none;
+  cursor: pointer;
+}
+.next-eye-link button:hover,
+.next-eye-link a:hover { text-decoration: underline; }
+
+/* Undo / Redo: no box, orange text. */
+.lr-workspace .lr-button.lr-quiet {
+  background: none;
+  border-color: transparent;
+  color: var(--accent);
+}
+.lr-workspace .lr-button.lr-quiet:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+body { font-variant-numeric: tabular-nums; }
+.header { height:64px; padding:0 32px; }
+.header .logo-text { font-family:inherit; color:var(--ink); }
+.header .btn, .page .btn, .page .seg button { min-height:44px; }
+.guide-link { display:inline-flex; align-items:center; min-height:40px; font-size:14px; font-weight:600; }
+.btn, .input, .seg { border-radius:10px; }
+.btn:not(.btn-ghost):not(:disabled):hover { background:var(--accent-hover); }
+.card { border-radius:14px; }
+.page h1 { line-height:1.25; letter-spacing:-.02em; }
+.page .input:focus-visible, .drop-zone:focus-within { outline:2px solid var(--accent); outline-offset:2px; }
+.page .seg button:focus-visible { outline-offset:-3px; outline-color:currentColor; }
+.page .seg button[aria-pressed=true] { background:var(--accent-soft); color:var(--accent-hover); }
+.page .label, .table th { font:600 13px/1.5 "IBM Plex Sans",sans-serif; text-transform:none; letter-spacing:0; }
+.page .row { flex-wrap:wrap; }
+.page .stack, .page .row>* { min-width:0; overflow-wrap:anywhere; }
+.new-link { display:inline-flex; align-items:center; }
+.worklist, .new-case { padding-top:36px; }
+.worklist .input, .new-case .input { background:var(--surface); }
+.table td { padding:14px 18px; font-size:15px; border-color:var(--line); }
+.table th { padding:12px 18px; }
+.table a { color:var(--ink); font-weight:600; }
+.table a:hover { text-decoration:underline; }
+.table .row .grade-chip { display:inline-grid; place-items:center; min-width:28px; height:28px; border-radius:7px; background:color-mix(in srgb,var(--grade) 13%,white); color:color-mix(in srgb,var(--grade) 74%,black); }
+.pill-live { color:var(--accent-hover); background:var(--accent-soft); border-color:transparent; }
+.new-case h2 { font-size:20px; font-weight:600; margin:0; }
+.new-case .drop-zone { position:relative; color:var(--ink); border-color:var(--line-strong); min-height:196px!important; }
+.drop-zone input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.drop-zone:hover { background:var(--accent-soft); }
+.drop-zone svg,.drop-zone strong span { color:var(--accent); }
+.new-case .status-panel { background:transparent; border:none; padding:0; }
+.new-case .status-panel h2 { font-size:15px; }
+.chatbot-fab, .chatbot-fab-icon { width:44px; height:44px; }
+.chatbot-fab { right:8px; bottom:12px; }
+.chatbot-fab-icon { background:var(--ink); }
+body:has(.modal-backdrop) .chatbot-fab { display:none; }
+.page { padding-bottom:84px; }
+@media(min-width:821px) {
+  .page { width:calc(100% - 76px); padding-inline:16px; }
+}
+@media(max-width:820px) {
+  .header { padding-inline:16px; }
+  .page { padding-inline:16px; }
+  .table td,.table th { padding:10px 8px; font-size:13px; }
+  .page ~ .chatbot-fab { position:relative; margin:-64px 12px 12px auto; bottom:auto; right:auto; }
+}
+@media(max-width:680px) {
+  .header>.row>span { display:none; }
+  .header>.row { gap:12px!important; }
+  .header .guide-link,.header .btn { white-space:nowrap; }
+  .patient-fields,.eye-slots { grid-template-columns:1fr!important; }
+  .worklist .filters .seg { display:grid; grid-template-columns:1fr 1fr; width:100%; }
+  .worklist .filters .seg button { border:0; }
+  .worklist .table, .worklist tbody { display:block; }
+  .worklist thead { position:absolute; clip-path:inset(100%); width:1px; overflow:hidden; }
+  .worklist tbody tr { display:grid; padding:12px; grid-template-columns:1fr auto auto; gap:6px 10px; border-top:1px solid var(--line); align-items:center; }
+  .worklist td { border:0; padding:0; }
+  .worklist td:nth-child(4), .worklist td:nth-child(5) { grid-column:1/3; }
+  .worklist td:last-child { grid-column:3; grid-row:2/4; }
+  .worklist .row .btn { padding-inline:12px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  *,*::before,*::after { transition:none!important; animation:none!important; scroll-behavior:auto!important; }
+}
+
+/* ------------------------------------------------------ language switch --
+   Takes its colours from the bar it sits in, light or dark. */
+.lang-switch { display:inline-flex; border:1px solid color-mix(in srgb,currentColor 32%,transparent); border-radius:999px; padding:2px; color:var(--muted); }
+.lang-switch button { min-width:34px; height:30px; padding:0 8px; border:0; border-radius:999px; background:none; color:inherit; font-size:12.5px; font-weight:600; line-height:1; }
+.lang-switch button:hover { color:var(--accent); }
+.lang-switch button[aria-pressed=true] { background:var(--accent); color:#fff; }
+@media(max-width:480px) {
+  .header .logo-text { display:none; } /* the eye mark stays as the home link */
+}
+p,li,dd,td { text-wrap:pretty; }
+.navbar-transparent .lang-switch { color:rgba(255,255,255,.85); }
+.navbar-transparent .lang-switch button:hover:not([aria-pressed=true]) { color:#fff; }
+
+/* Worklist: plain heads, one grade per row, and colour only where the
+   clinician still has something to do. */
+.worklist .table th { background:transparent; color:var(--muted); }
+.grade-cell { display:flex; flex-direction:column; gap:2px; color:var(--muted); }
+.grade-cell b { font-weight:500; }
+.grade-cell small { font-size:12.5px; color:var(--muted); }
+.grade-cell.is-final > span { color:var(--ink); font-weight:600; }
+.grade-cell.is-final b { font-weight:700; }
+.status-due { display:inline-flex; align-items:center; gap:8px; color:var(--accent-hover); font-weight:600; }
+.status-due::before { content:""; width:7px; height:7px; border-radius:50%; background:var(--accent); }

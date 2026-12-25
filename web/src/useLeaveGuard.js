@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { t } from "./i18n/index.js";
 
 const MESSAGE = "You have unsaved changes. Leaving this page will discard them. Continue?";
 
@@ -29,7 +30,7 @@ export default function useLeaveGuard(dirty) {
     const arm = () => window.history.pushState({ rxGuard: true }, "");
 
     function onPopState() {
-      if (window.confirm(MESSAGE)) {
+      if (window.confirm(t(MESSAGE))) {
         guarding = false;
         window.removeEventListener("popstate", onPopState);
         window.history.back();

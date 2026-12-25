@@ -96,9 +96,6 @@ export const api = {
   deleteCase: (id, confirm) =>
     call(`/api/cases/${id}`, confirm ? json("DELETE", { confirm }) : { method: "DELETE" }),
   regrade: (id) => call(`/api/cases/${id}/regrade`, { method: "POST" }),
-  // ccem:false redraws Grad-CAM++ only — seconds, not minutes.
-  explain: (id, { ccem = true } = {}) =>
-    call(`/api/cases/${id}/explain${ccem ? "" : "?ccem=0"}`, { method: "POST" }),
   signup: (fullName, email, password) =>
     call("/api/signup", json("POST", { fullName, email, password })),
   verifyEmail: (token) => call(`/api/email/verify?token=${encodeURIComponent(token)}`),

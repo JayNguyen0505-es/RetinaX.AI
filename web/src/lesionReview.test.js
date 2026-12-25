@@ -72,3 +72,88 @@ test('severe proxy requires evidence in every quadrant; a few haemorrhages are m
   assert.equal(previewGrade(he.slice(0,-1),assessed,size).grade,2);
   assert.equal(previewGrade([addedMark({x:100,y:100},{x:100,y:100},'IRMA',size,'irma-1')],assessed,size).grade,2);
 });
+
+import {keyFindings} from './lesionReview.js';
+
+function proposal(key,id=key,confidence=null,r=5,x=100,y=100) {
+  return {key,id,confidence,source:'model',state:'unreviewed',polygon:[[x-r,y],[x,y+r],[x+r,y],[x,y-r]]};
+}
+const findings=(grade,marks,extra={})=>keyFindings({grade,marks,size,lesions,...extra});
+const mixed=['HE','EX','SE','MA','IRMA','NV'].map(key=>proposal(key));
+
+test('grade 4 isolates NV, retaining clinician additions and excluding rejected marks',()=>{
+  const added={...proposal('HE','added'),source:'clinician'};
+  const rejected={...proposal('NV','rejected'),state:'rejected'};
+  const f=findings(4,[...mixed,added,rejected]);
+  assert.deepEqual(f.ids,new Set(['NV','added']));
+  assert.equal(f.headline,'Neovascularisation');
+  assert.equal(f.basis,'defining');
+  assert.equal(f.shown,2);
+  assert.equal(f.total,8);
+  assert.deepEqual(f.hiddenByType,{HE:1,EX:1,SE:1,MA:1,IRMA:1,NV:1});
+  assert.equal(findings(4,[rejected]).basis,'supporting');
+});
+test('grade 4 without NV selects one per supporting type by confidence then polygon area',()=>{
+  const marks=[...mixed.slice(0,-1),proposal('HE','large',.2,30),proposal('HE','small',.8,3),
+    proposal('HE','best',.8,5),proposal('SE','larger',null,8)];
+  const f=findings(4,marks);
+  assert.equal(f.basis,'supporting');
+  assert.deepEqual(f.ids,new Set(['best','larger','IRMA','EX','MA']));
+  assert.ok(f.notAssessed.includes('NV'));
+  assert.match(f.detail,/Check the disc/);
+  const absent=findings(4,[],{lesions:{classes:[{key:'NV',state:'none'}]}});
+  assert.equal(absent.shown,0);
+  assert.equal(absent.notAssessed.includes('NV'),false);
+  assert.equal(absent.detail,f.detail);
+});
+test('grade 3 counts HE only, requiring 21 in every quadrant, and handles IRMA independently',()=>{
+  const he=Array.from({length:84},(_,i)=>proposal('HE',i,null,3,i%2?320:100,i%4>=2?320:100));
+  const irma=proposal('IRMA');
+  const low=findings(3,[...he.slice(0,83),proposal('MA')]);
+  assert.deepEqual(low.quadrants,[21,21,21,20]);
+  assert.equal(low.basis,'supporting');
+  assert.match(low.headline,/do not meet 4-2-1/);
+  assert.equal(low.shown,83);
+  assert.equal(findings(3,he.slice(0,80)).basis,'supporting');
+  const high=findings(3,he);
+  assert.deepEqual(high.quadrants,[21,21,21,21]);
+  assert.equal(high.shown,84);
+  assert.equal(high.basis,'defining');
+  assert.equal(findings(3,[...he,irma]).shown,85);
+  const only=findings(3,[he[0],irma]);
+  assert.deepEqual([...only.ids],['IRMA']);
+  for(const f of [low,high,only]) assert.match(f.detail,/Venous beading is not assessed by this software\./);
+  assert.equal(findings(3,he,{size:null}).basis,'supporting');
+});
+test('grade 2 counts HE, shows best EX and SE, and reports MA separately',()=>{
+  const f=findings(2,[...mixed.slice(0,4),proposal('HE',2),proposal('EX',3,.8),proposal('SE',4,.5)]);
+  assert.deepEqual(f.ids,new Set(['HE',2,3,4]));
+  assert.deepEqual(f.quadrants,[2,0,0,0]);
+  assert.match(f.detail,/1 microaneurysm/);
+  assert.equal(findings(2,[proposal('EX')]).headline,'Exudates');
+  assert.equal(findings(2,[]).basis,'none');
+  assert.match(findings(2,[proposal('MA')]).detail,/differs/);
+});
+test('grade 1 shows all MA and flags mixed evidence or missing MA',()=>{
+  const f=findings(1,[...mixed,proposal('MA',2)]);
+  assert.deepEqual(f.ids,new Set(['MA',2]));
+  assert.match(f.detail,/Other lesion types/);
+  assert.equal(findings(1,[proposal('MA')]).detail,'');
+  assert.equal(findings(1,[]).basis,'none');
+});
+test('grade 0 offers All lesions when needed, with clinician marks always retained',()=>{
+  const f=findings(0,mixed);
+  assert.equal(f.shown,0);
+  assert.equal(f.headline,'No diabetic retinopathy found by the model.');
+  assert.match(f.detail,/6 marks.*All lesions/);
+  assert.equal(findings(0,[]).detail,'');
+  const added={...proposal('NV'),source:'clinician'};
+  assert.equal(findings(0,[added]).shown,1);
+  assert.equal(findings(0,[{...added,state:'rejected'}]).shown,0);
+});
+test('ungraded cases fall back to all non-rejected marks',()=>{
+  const f=findings(null,[...mixed,{...proposal('HE','r'),state:'rejected'}]);
+  assert.equal(f.basis,'none');
+  assert.equal(f.shown,6);
+  assert.equal(f.ids.has('r'),false);
+});

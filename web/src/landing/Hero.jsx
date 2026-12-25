@@ -1,57 +1,74 @@
-import { useNavigate } from "react-router-dom";
-import { ScanEye, Sparkles, UploadCloud } from "lucide-react";
-import SafeImage from "./SafeImage.jsx";
-import { api } from "../api.js";
+import { Link } from "react-router-dom";
+import { ArrowRight, ChevronDown } from "lucide-react";
+import { readSample, useSamples } from "../guide/samples.jsx";
+import { goToSection } from "./Navbar.jsx";
+import { t } from "../i18n/index.js";
+
+// hero-retina.webp is the centred square of this sample, exported again from
+// the full-size original, so the sample's marks line up with it.
+const SAMPLE_ID = "s4";
 
 export default function Hero() {
-    const navigate = useNavigate();
+  const data = useSamples();
+  const sample = data?.samples.find((s) => s.id === SAMPLE_ID);
 
-    const handleUploadClick = async () => {
-        try {
-            await api.me(); // throws if not signed in (401)
-            navigate("/cases/new");
-        } catch {
-            navigate("/login", { state: { reason: "upload", next: "/cases/new" } });
-        }
-    };
+  return (
+    <section className="hero-dark">
+      <div className="hero-copy">
+        <h1 className="h1">
+          {t("AI tool assisting doctors in screening diabetic retinopathy")}
+        </h1>
 
-    return (
-        <section className="hero-dark">
-            <div className="container hero-grid">
-                <div className="hero-stack">
-                    <div className="hero-img-card hero-img-main">
-                        <SafeImage src="/assets/hero-fundus.jpg" alt="Retinal image" label="hero-fundus.jpg" />
-                    </div>
+        <p className="hero-sub">
+          {t("See what the model finds in a fundus photograph, how it is graded and what you still need to check yourself.")}
+        </p>
 
-                    <div className="hero-img-card hero-img-overlay">
-                        <SafeImage src="/assets/hero-overlay.png" alt="Lesion-aware explanation overlay" label="hero-overlay.png" />
-                    </div>
+        <div className="hero-actions">
+          <Link to="/guide" state={{ inside: true }} className="btn btn-retina btn-lg">
+            {t("Open the guide")} <ArrowRight size={17} aria-hidden="true" />
+          </Link>
+        </div>
 
-                    <span className="float-badge badge-a"><Sparkles size={14} /> Explainable AI</span>
-                    <span className="float-badge badge-b"><ScanEye size={14} /> Lesion-aware</span>
-                </div>
+        <p className="disclaimer">
+          {t("Research prototype. Clinical decision support only.")}
+        </p>
+      </div>
 
-                <div className="hero-copy">
-                    <h1 className="h1">
-                        AI tool assisting doctors in screening diabetic retinopathy
-                    </h1>
+      <figure className="hero-figure">
+        <div className="hero-eye">
+          <img src="/assets/hero-retina.webp" width="1400" height="1400"
+               alt={t("Fundus photograph with signs of diabetic retinopathy")} />
+          {sample && <Scan sample={sample} />}
+        </div>
+      </figure>
 
-                    <p className="hero-sub">
-                        Click the Upload button to upload the fundus image. Our AI will process it
-                        and send back the screening result to you.
-                    </p>
+      <button type="button" className="hero-next" onClick={() => goToSection("features")}
+              aria-label={t("Go to Features")}>
+        <ChevronDown size={22} />
+      </button>
+    </section>
+  );
+}
 
-                    <div className="hero-actions">
-                        <button onClick={handleUploadClick} className="btn btn-retina btn-lg">
-                            Upload <UploadCloud size={17} />
-                        </button>
-                    </div>
-
-                    <p className="disclaimer">
-                        Research prototype — clinical decision support only.
-                    </p>
-                </div>
-            </div>
-        </section>
-    );
+// One pass of light uncovers the marks the detector really returned for this
+// photograph, then the names and the suggested grade follow.
+function Scan({ sample }) {
+  const { width, height, grade } = sample;
+  const { marks } = readSample(sample);
+  return (
+    <>
+      <div className="hero-scan" aria-hidden="true" />
+      <svg className="hero-marks" aria-hidden="true"
+           viewBox={`${(width - height) / 2} 0 ${height} ${height}`}>
+        {marks.map((m) => (
+          <polygon key={m.id} points={m.polygon.join(" ")} className={`hero-mark-${m.key}`} />
+        ))}
+      </svg>
+      <span className="hero-label hero-label-ex">{t("Hard exudates")}</span>
+      <span className="hero-label hero-label-he">{t("Haemorrhages")}</span>
+      <span className="hero-grade">
+        {t("Suggested grade")} <b>{grade}</b>
+      </span>
+    </>
+  );
 }

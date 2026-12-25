@@ -1,31 +1,31 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import SafeImage from "./SafeImage.jsx";
+import { Fundus, readSample, useSamples } from "../guide/samples.jsx";
+import { locale, t } from "../i18n/index.js";
 
 const SCALE = ["No DR", "Mild", "Moderate", "Severe", "PDR"];
-const XAI_TABS = ["Grad-CAM++", "Ada-SISE", "SG-IG", "CCEM"];
 
 // Illustrative only — no real patient data appears on the public page.
 const ROWS = [
-  { id: "VN-0505", eye: "OD", date: "Aug 26", grade: "No DR", status: "Reviewed" },
-  { id: "VN-0290", eye: "OS", date: "Aug 25", grade: "Severe", status: "Awaiting review" },
-  { id: "VN-0161", eye: "OD", date: "Aug 24", grade: "Mild", status: "Reviewed" },
+  { id: "VN-0505", eye: "OD", date: "2026-08-26", grade: "No DR", status: "Reviewed" },
+  { id: "VN-0290", eye: "OS", date: "2026-08-25", grade: "Severe", status: "Awaiting review" },
+  { id: "VN-0161", eye: "OD", date: "2026-08-24", grade: "Mild", status: "Reviewed" },
 ];
 
 const FEATURES = [
   {
     title: "Fast DR Grading",
     text: "Upload a fundus photograph and receive an AI-assisted estimate of diabetic-retinopathy severity to support faster clinical review.",
-    render: () => (
+    render: ({ sample, marks, key }) => (
       <div className="mock mock-grading">
         <div className="mock-fundus">
-          <SafeImage src="/assets/demo-fundus.jpg" alt="Fundus photograph" label="Fundus" />
+          <Fundus sample={sample} />
         </div>
         <div className="mock-scale">
           {SCALE.map((step, i) => (
-            <div className={`scale-step ${i === 3 ? "scale-step-active" : ""}`} key={step}>
+            <div className={`scale-step ${i === sample.grade ? "scale-step-active" : ""}`} key={step}>
               <span className="scale-dot" />
-              <span>{step}</span>
+              <span>{t(step)}</span>
             </div>
           ))}
         </div>
@@ -34,60 +34,57 @@ const FEATURES = [
   },
   {
     title: "See the Evidence Behind the Grade",
-    text: "Visual explanations let clinicians inspect which retinal regions influenced the AI assessment, instead of relying on a black-box prediction alone.",
-    render: () => (
+    text: "A lesion detector marks haemorrhages, exudates and other signs on the photograph, so you can check them against the grade instead of trusting a number alone.",
+    render: ({ sample, marks, key }) => (
       <div className="mock mock-split">
         <div>
-          <span className="mock-caption">Original Fundus</span>
+          <span className="mock-caption">{t("Original Fundus")}</span>
           <div className="mock-pane">
-            <SafeImage src="/assets/demo-fundus.jpg" alt="Original fundus" label="Original" />
+            <Fundus sample={sample} />
           </div>
         </div>
         <div>
-          <span className="mock-caption">Grad-CAM++ Heatmap</span>
+          <span className="mock-caption">{t("Detected Lesions")}</span>
           <div className="mock-pane">
-            <SafeImage src="/assets/demo-gradcam.jpg" alt="Grad-CAM++ heatmap" label="Grad-CAM++" />
+            <Fundus sample={sample} marks={marks} />
           </div>
         </div>
       </div>
     ),
   },
   {
-    title: "Go Beyond a Single Explanation",
-    text: "Deep Analysis combines complementary explainability methods through our Consensus-Calibrated Explanation Map (CCEM), producing a reliability-weighted view of the model's decision.",
-    render: () => (
+    title: "Key Findings First",
+    text: "The case opens on the marks that support the suggested grade. One click on All lesions brings back everything else the detector found.",
+    render: ({ sample, marks, key }) => (
       <div className="mock mock-xai">
         <div className="mock-tabs">
-          {XAI_TABS.map((tab) => (
-            <span className={`mock-tab ${tab === "CCEM" ? "mock-tab-active" : ""}`} key={tab}>
-              {tab}
-            </span>
-          ))}
+          <span className="mock-tab mock-tab-active">{t("Key findings")} · {key.length}</span>
+          <span className="mock-tab">{t("All lesions")} · {marks.length}</span>
         </div>
         <div className="mock-pane mock-pane-tall">
-          <SafeImage src="/assets/demo-ccem.jpg" alt="CCEM map" label="CCEM map" />
+          <Fundus sample={sample} marks={key} />
         </div>
       </div>
     ),
   },
   {
     title: "The Clinician Has the Last Word",
-    text: "Every assessment is reviewed. Agreeing takes one click; disagreeing requires a corrected grade and a written reason — and the AI's original grade is never overwritten, so the two answers can always be compared.",
-    render: () => (
+    text: "Agreeing takes one click. Disagreeing needs a corrected grade and a written reason. The AI's original grade is never overwritten, so you can always compare the two.",
+    render: ({ sample, marks, key }) => (
       <div className="mock mock-table">
         <div className="mini-row mini-head">
-          <span>Patient</span><span>Eye</span><span>Captured</span>
-          <span>AI grade</span><span>Status</span>
+          <span>{t("Patient")}</span><span>{t("Eye")}</span><span>{t("Captured")}</span>
+          <span>{t("AI grade")}</span><span>{t("Status")}</span>
         </div>
         {ROWS.map((row) => (
           <div className="mini-row" key={row.id}>
             <span className="mono">{row.id}</span>
             <span>{row.eye}</span>
-            <span>{row.date}</span>
-            <span>{row.grade}</span>
+            <span>{new Date(row.date).toLocaleDateString(locale(), { day: "2-digit", month: "short" })}</span>
+            <span>{t(row.grade)}</span>
             <span>
               <em className={`chip ${row.status === "Reviewed" ? "chip-ok" : "chip-warn"}`}>
-                {row.status}
+                {t(row.status)}
               </em>
             </span>
           </div>
@@ -98,48 +95,55 @@ const FEATURES = [
 ];
 
 export default function Features() {
+  const data = useSamples();
+  const sample = data?.samples.find((s) => s.grade === 2);
+  const shown = sample && { sample, ...readSample(sample) };
   const [index, setIndex] = useState(0);
+  const [hover, setHover] = useState(false);
   const feature = FEATURES[index];
   const go = (next) => setIndex((next + FEATURES.length) % FEATURES.length);
 
   useEffect(() => {
+    if (hover || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const timer = window.setTimeout(
-      () => setIndex((prev) => (prev + 1) % FEATURES.length), 7000);
+      () => setIndex((prev) => (prev + 1) % FEATURES.length), 6000);
     return () => window.clearTimeout(timer);
-  }, [index]);
+  }, [index, hover]);
 
   return (
-    <section className="section section-alt" id="features">
+    <section className="section" id="features">
       <div className="container">
-        <span className="eyebrow">Features</span>
-        <h2 className="h2">Built Around Clinician Review</h2>
+        <span className="eyebrow">{t("Features")}</span>
+        <h2 className="h2">{t("Built Around Clinician Review")}</h2>
 
-        <div className="carousel card">
-          <div className="carousel-visual" key={`visual-${index}`}>{feature.render()}</div>
+        <div className="carousel card"
+             onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+          <div className="carousel-visual" key={`visual-${index}`}>{shown && feature.render(shown)}</div>
 
           <div className="carousel-copy" key={`copy-${index}`}>
             <span className="feature-index">
               0{index + 1} <em>/ 0{FEATURES.length}</em>
             </span>
-            <h3 className="h3">{feature.title}</h3>
-            <p>{feature.text}</p>
+            <h3 className="h3">{t(feature.title)}</h3>
+            <p>{t(feature.text)}</p>
 
             <div className="carousel-controls">
               <button type="button" className="round-btn" onClick={() => go(index - 1)}
-                      aria-label="Previous feature"><ChevronLeft size={18} /></button>
+                      aria-label={t("Previous feature")}><ChevronLeft size={18} /></button>
               <button type="button" className="round-btn" onClick={() => go(index + 1)}
-                      aria-label="Next feature"><ChevronRight size={18} /></button>
+                      aria-label={t("Next feature")}><ChevronRight size={18} /></button>
               <div className="dots">
                 {FEATURES.map((f, i) => (
                   <button key={f.title} type="button"
                           className={`dot ${i === index ? "dot-active" : ""}`}
                           onClick={() => setIndex(i)}
-                          aria-label={`Show feature ${i + 1}`} />
+                          aria-label={t("Show feature {n}", { n: i + 1 })} />
                 ))}
               </div>
             </div>
           </div>
         </div>
+        <p className="photo-credit">{t("Photograph: IDRiD (Porwal et al., 2018), CC BY 4.0.")}</p>
       </div>
     </section>
   );
