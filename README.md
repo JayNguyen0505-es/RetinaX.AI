@@ -23,7 +23,7 @@ A doctor uploads a fundus photograph. The model service returns a **DR grade (0â
 - **Ordinal DR grading.** regression model, with three-view test-time augmentation and Nelder-Mead-optimised thresholds that turn the score into a grade.
 - **Lesion localisation** for six lesion types (MA, HE, EX, SE, IRMA, NV) using separate lesion models.
 - **Fundus gate.** A CLIP-based check rejects images that are not fundus photographs before they reach the grader.
-- **Case assistant.** A local LLM can discuss a case with the doctor but has **no write path**. 
+- **Case assistant.** A local LLM can discuss with the doctor.
 
 ## Architecture
 
