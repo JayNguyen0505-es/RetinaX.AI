@@ -20,7 +20,7 @@ A doctor uploads a fundus photograph. The model service returns a **DR grade (0â
 
 **The doctor's answer is the diagnosis of record. The model never overwrites it, and the model's own grade is never overwritten either.** Both are kept side by side, and every disagreement becomes a training signal for the next model version.
 
-- **Ordinal DR grading.** EfficientNet-B7 + CBAM regression model, with three-view test-time augmentation and Nelder-Mead-optimised thresholds that turn the score into a grade.
+- **Ordinal DR grading.** regression model, with three-view test-time augmentation and Nelder-Mead-optimised thresholds that turn the score into a grade.
 - **Lesion localisation** for six lesion types (MA, HE, EX, SE, IRMA, NV) using separate lesion models.
 - **Fundus gate.** A CLIP-based check rejects images that are not fundus photographs before they reach the grader.
 - **Case assistant.** A local LLM can discuss a case with the doctor but has **no write path**. 
