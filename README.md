@@ -55,15 +55,6 @@ LICENSE · NOTICE        Apache-2.0, attributions, dataset terms, clinical discl
 
 No real patient images are in this repository, and none may be added. The project used these public datasets, none of which is redistributed here; each remains under its own terms.
 
-## License
+## Acknoledgements
 
 Co-developed at the University of Science and Technology of Hanoi (USTH) and the Analytics Everywhere Lab, University of New Brunswick (UNB).
-
-This repository is published for portfolio and reference purposes; no license is granted to copy, modify or redistribute it without the authors' permission.
-
-What this license does **not** cover:
-
-- **The DR-CCEM research code** is a separate repository under its own terms.
-- **Model weights** are not distributed and not licensed. The lesion models are derived from FGADR under a data-use agreement and must never be published.
-- **Datasets and demo images** remain under the terms of their original providers (APTOS 2019, EyePACS, Messidor-2, MAPLES-DR, FGADR).
-- **Clinical use.** The license grants no right to use this software on patients. RetinaX.ai is provided as is, without warranty, under Sections 7 and 8 of the license. See the clinical disclaimer in [NOTICE](NOTICE).
